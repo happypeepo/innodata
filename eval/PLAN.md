@@ -1,17 +1,26 @@
 # Role C (Eval Harness): implementation plan
 
-> Owner: `@happypeepo`. Status: **approved 2026-11-25**, Phase 0 + Phase 1 done. Branch: `eval/harness`.
+> Owner: `@happypeepo`. Status: **approved 2026-11-25**. Phases 0–2 built (PRs #9 → #10 → #11, stacked, none reviewed yet). **Next: live pilot, then Phase 3.** Updated 2026-11-30.
 > Contracts this builds on: `AGENTS.md` (v1) + B's `schema/result.schema.json` and `validate/checkers.py` (PR #1, #2).
 
-## 1. Where the project stands (2026-11-25)
+## 1. Where the project stands (2026-11-30)
 
-| Role | Owner | State | Gaps that affect C |
+| Role | Owner | State | What it means for C |
 |---|---|---|---|
-| A, Generator | @Raj-Shah19 | **Strong.** `gen/scene-generator`: 300 scenes in ~8–13 min, deterministic, valid against B's schema, stacking knob, `manifest.json`, rebuild API. **No PR yet**, waiting on `make smoke`. | Real scenes have `counterfactuals: {}` and `pair: null`, so **F8 and F10 make zero tasks on real data** until someone fills them (agreed between A and B, but no owner or date). `data/` isn't shared, so C regenerates it locally (needs `pybullet`). |
-| B, Tasks & Validation | @Dhruvk2004 | **Strong.** 8 stacked PRs (#1–#5, #7, #8). All 10 families, rules, balancing, independent re-derivation, spot-check tool. **146 tests pass**, schema check OK, 38 tasks from fixtures, 100% independent agreement. | **Nothing is merged**, and every PR is waiting on review of #1. C needs #1 (schema/fixtures) and #2 (`score()`). Majority baseline is above chance for F3/F5/F9/F10 on fixtures (tiny sample, so recheck on real data). |
-| C, Eval | @happypeepo | Not started (this plan) | n/a |
-| D, Analysis | **unclaimed** | Not started. @hritz23 hasn't accepted the repo invite yet. | Nobody consumes `results.jsonl` yet. No demo, no write-up. **Biggest team risk.** |
-| Shared | n/a | **No `Makefile`, so `make smoke` doesn't exist.** A and B both list it as their blocker. | C proposes to own it (§4, D4). |
+| A, Generator | @Raj-Shah19 | **Merged** (#12, 27 Nov): 300 scenes in ~8 min, deterministic. **#13** (opened by @hritz23 for A's list, needs Raj's review) adds counterfactuals (F8), F9 goal and F10 pair scenes plus a contact sheet. Owner per Decisions row 27 Nov: Raj, F8 by 28 Nov, F9 + F10 by 30 Nov. | F8/F9/F10 only reach real data once #13 merges. C runs F1–F7 first (D10) and adds the rest incrementally; the cache means nothing is re-asked. |
+| B, Tasks & Validation | @Dhruvk2004 | #1, #2 merged. **#3 → #4 → #5 → #7 → #8 → #15** still stacked and unreviewed. #15 is the first real-data run: **700 tasks** (F1–F7 × 100) from 280 of 300 scenes, 100% independent agreement on 661 checkable tasks, every closed family near chance after the F5 "table" fix. `tasks.jsonl` sha256 `36d18cb87bafccef…`. Human spot-check not run yet. | This is the task set C evaluates. **Freezing is C's call** (Dhruv, #15): freeze after the human spot-check and once F8–F10 are in (§5 Phase 3). F7 is 89% two-object stacks, so a blind guess scores ~46%; flag that in D's write-up. |
+| C, Eval | @happypeepo | Harness, real adapters, retries, pricing, dry run, budget cap built and tested offline (45 eval tests). **No live call yet**: the pilot was started, then interrupted. **#9 has no approval yet**, so `main` still shows C as `<NAME_C>` and has no `Makefile`. | Get #9 approved (A/B/D are all building on its `Makefile`). Run the pilot. |
+| D, Analysis | @hritz23 | **#14 open**: `python -m report`, failure gallery, `docs/application.md` + `limitations.md`, Streamlit demo, `docs/pitch.md` with `‹…›` placeholders for real numbers. Tested end to end with C's mock eval on a scratch merge (213 tests). | D reads `tasks_file` and `data` from C's `<model>.meta.json`, and C writes both (checked). D is waiting on **real results** and **`data/subset_100.txt`** (C Phase 3). #14 conflicts with #9 on one `AGENTS.md` line (D row next to the C row). |
+| Shared | n/a | `Makefile` / `make smoke` lives in #9 and everyone else's branches already use it. | Merge order matters; see below. |
+
+**Suggested merge order (lead):**
+1. #9 (needs one approval)
+2. #10 → #11, pointed at `main` in turn
+3. B's stack #3 → #4 → #5 → #7 → #8 → #15
+4. A's #13
+5. D's #14
+
+Expected conflicts are only `context/handoff.md` log lines and the one `AGENTS.md` line; keep both sides. Merge with merge commits and **don't delete a branch another PR is based on** (deleting `schema/v1-contracts-fixtures` closed #2 on 25 Nov).
 
 ## 2. What C delivers
 
@@ -104,17 +113,26 @@ Phase 1 notes:
 - `cost_usd` is 0 until `pricing.py` lands in Phase 2.
 
 ### Phase 2: real models (~3 h)
-- [ ] `gemini.py` (ER 2 + generalist; thinking-budget option), `anthropic.py`, `openai.py`, each with token counts from the response
-- [ ] Retry/backoff, concurrency limit, `error` field, `--budget-usd`, `--dry-run` with `pricing.py`
-- [ ] One live call per adapter on 3 fixture tasks (pennies). Eyeball raw responses and fix prompt/parse issues **before** freezing the prompt (bump `prompt_version`).
+- [x] `gemini_adapter.py` (ER 2 + generalist; `--thinking-budget`), `anthropic_adapter.py`, `openai_adapter.py`, each with token counts from the response (tested against fake clients)
+- [x] Retry/backoff, concurrency limit, `error` field, `--budget-usd`, `--dry-run` with `pricing.py`
+- [ ] **Live pilot** (keys reportedly in `.env` as of 2026-11-30; run interrupted, nothing called yet): `--limit 3` per model on fixtures. Also checks the two unverified ids (`gemini-3.1-pro-preview`, `gpt-6.1-sol`) and the prices in `eval/pricing.py`. Eyeball raw responses and fix prompt/parse issues **before** freezing the prompt (bump `prompt_version`).
+
+Phase 2 notes:
+- **Defaults applied (D1, D9, 2026-11-26):** `--model er2` → `gemini-robotics-er-2-preview`, `gemini-pro` → `gemini-3.1-pro-preview`, `claude` → `claude-opus-5-5`, `gpt` → `gpt-6.1-sol`. Override any of them with `--model-id`. Team budget **$100**, posting in the handoff at $70. **VERIFY the gemini-pro and gpt ids and all prices** before the paid run: third-party listings disagree, and where they conflict `eval/pricing.py` uses the higher price. A wrong id fails on the first call (404, not retried).
+- **D12 (new): sampling = provider defaults, no temperature 0.** Several current models reject or advise against temperature 0 (reasoning models, Gemini 3). The 3× repeats on the 100-task subset measure the variance instead. Recorded in `meta.json`.
+- Retries: 408/429/5xx/timeouts/connection errors, 5 tries, back-off 2,4,8,16 s + jitter. 400/401/404 fail at once.
+- `--budget-usd` caps **this invocation**. Calls after the cap fail with `BudgetExceeded`, aren't cached, and run next time. `total_cost_usd` in `meta.json` is the running total across runs.
+- Rough cost for the full plan from `--dry-run` maths (~1,000 tasks, 4 models, image + text-only, 3× repeats on 100): **~$30–60** before thinking tokens. The pilot replaces the guesses.
 
 ### Phase 3: real run (CP2 → CP3)
-- [ ] Generate 300 scenes + tasks locally (D8), freeze `tasks.jsonl`, stratified `subset_100.txt`
+- [ ] Generate 300 scenes + tasks locally (D8). Check the `tasks.jsonl` sha matches B's #15 run (`36d18cb87bafccef…`) before F8–F10 land.
+- [ ] Write `data/subset_100.txt`: seeded, stratified by family (D's report and demo expect it).
+- [ ] **Freeze** `tasks.jsonl` once B's human spot-check is in and #13 (F8–F10) is merged. Until then, run ER 2 on F1–F7 only, so CP2 isn't blocked.
 - [ ] Dry run → post the cost estimate in handoff → go
 - [ ] ER 2 on all tasks first (CP2 = "≥1 model, ≥100 tasks") → hand to D early
 - [ ] Remaining models, `text_only`, `random`, 3× repeats on the subset, ER thinking ablation (D6)
 - [ ] Sanity: image accuracy ≫ text-only ≈ random on spatial families. Parse-failure rate < 5% per model, otherwise fix the prompt and rerun that model.
-- [ ] Post spend + headline numbers in the handoff log. Hand `data/results/` to D (zip on the team drive; `data/` isn't in git).
+- [ ] Post spend + headline numbers in the handoff log. Hand `data/results/` (incl. `<model>.meta.json`) to D (zip on the team drive; `data/` isn't in git). D fills the `‹…›` numbers in `docs/pitch.md` from it.
 
 ### Done when
 `python -m eval --model <any> --tasks data/tasks.jsonl` resumes safely, rows are schema-valid, `make smoke` is green in a fresh clone, and `data/results/` holds all models × conditions with spend logged.
