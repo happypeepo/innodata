@@ -284,6 +284,7 @@ Role A owns and fills `counterfactuals` (F8), `goal` (F9) and `pair` (F10) in `s
     - Idle re-time (2026-11-30 13:11, code 8291358, AC power, nothing heavy started): **1,121 s (18.7 min)**, 6,107 s user CPU, byte-identical output.
     - Correction: the high load averages (median 29, peak 108) appear whenever the generator runs, so they are not evidence of other apps. The workers are single-threaded and not QoS-throttled (a plain single-thread loop runs at performance-core speed). The one real competitor is a 36-day-old `lldb` holding one core.
     - Realistic time on this laptop: **~17–19 min per 300 seeds (390 scenes)** with F8–F10 included. That is ~15 s CPU per scene: about half rendering (the shadowed main render is ~4.7 s), about a third counterfactual re-settles, the rest settling. Getting under 15 min needs less work per scene, not better scheduling.
+    - Decision (2026-11-30): **~17–19 min accepted** as Role A's run time (Decisions table in `context/handoff.md`). No output-changing speed-up applied.
 
 - [ ] **8.4 Regenerate and hand off.** Regenerate the 300 scenes; check that `schema.check` and `gen.check` pass and that B's `python -m tasks --data data/` produces F8/F9/F10 tasks. Commit, add a log line, open a PR.
 
