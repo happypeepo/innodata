@@ -145,6 +145,27 @@ def test_blind_table_guess_is_caught():
     assert b["majority_answer"] == "table" and b["majority_baseline"] == 0.5 and b["near_chance"] is False
 
 
+def f8_tasks(letters):
+    """F8 tasks with 4 options and one moved object each, at the given letters."""
+    return [fake(i, "F8", "set", {"set": [L], "options": {"A": "o1", "B": "o2", "C": "o3", "D": "o4"}})
+            for i, L in enumerate(letters)]
+
+
+def test_f8_blind_baseline_near_chance():
+    """Answers spread over A-D: no blind guess beats chance on exact match, but "every option" earns F1."""
+    b = baselines(f8_tasks("ABCD" * 25))["F8"]
+    assert b["chance"] == 0.25 and b["majority_baseline"] == 0.25 and b["near_chance"] is True
+    assert b["blind_strategies"]["every option"] == {"exact": 0.0, "f1": 0.4}
+    assert b["blind_strategies"]["no option"] == {"exact": 0.0, "f1": 0.0}
+    assert b["best_blind_f1"] == {"strategy": "every option", "f1": 0.4}
+
+
+def test_f8_letter_bias_is_caught():
+    """60% of answers are A: always answering A scores 60% exact against 25% chance."""
+    b = baselines(f8_tasks("A" * 60 + "BCD" * 13 + "B"))["F8"]
+    assert b["majority_answer"] == "always A" and b["majority_baseline"] == 0.6 and b["near_chance"] is False
+
+
 def test_count_majority_capped_to_runner_up():
     tasks = [fake(i, "F3", "count", {"count": 1 if i < 70 else (2 if i < 90 else 3)}) for i in range(100)]
     kept, _ = balance(tasks, seed=0)

@@ -162,17 +162,54 @@ def fixed_option_baseline(tasks):
     return best
 
 
+def set_blind_baseline(tasks):
+    """Blind guessers for lettered multi-answer questions (F8), scored without looking at the image.
+
+    Strategies: always the same single letter, every option, or no option. Each is scored two ways:
+    exact match (the headline, AGENTS.md: headline counts only F1 = 1.0) and raw set-F1 (the partial
+    credit score() returns). Returns a dict of strategy -> {"exact", "f1"}.
+    """
+    from validate.checkers import set_f1
+
+    letters = sorted({k for t in tasks for k in t["reference"]["options"]})
+    strategies = {f"always {L}": (lambda t, L=L: [L] if L in t["reference"]["options"] else []) for L in letters}
+    strategies["every option"] = lambda t: list(t["reference"]["options"])
+    strategies["no option"] = lambda t: []
+    out = {}
+    for name, guess in strategies.items():
+        exact = f1 = 0.0
+        for t in tasks:
+            pred, ref = guess(t), t["reference"]["set"]
+            exact += set(pred) == set(ref)
+            f1 += set_f1(pred, ref)
+        out[name] = {"exact": round(exact / len(tasks), 3), "f1": round(f1 / len(tasks), 3)}
+    return out
+
+
 def baselines(tasks):
     """Majority-answer baseline per family: the best score from always giving the same answer.
 
     For choice questions that is a blind guesser always picking the same option text when it is
-    offered (e.g. "table"), or always the same letter, whichever scores higher.
+    offered (e.g. "table"), or always the same letter, whichever scores higher. For lettered set
+    questions (F8) it is the best blind guesser under exact match, the headline score.
     """
     out = {}
     for fam, fam_tasks in sorted(_groups(tasks, lambda t: t["family"]).items(), key=lambda kv: int(kv[0][1:])):
         n = len(fam_tasks)
         atype = fam_tasks[0]["answer_type"]
         entry = {"n": n, "answer_type": atype}
+        if atype == "set" and all("options" in t["reference"] for t in fam_tasks):
+            blind = set_blind_baseline(fam_tasks)
+            best = max(blind, key=lambda k: (blind[k]["exact"], k))
+            best_f1 = max(blind, key=lambda k: (blind[k]["f1"], k))
+            chance = round(sum(1 / len(t["reference"]["options"]) for t in fam_tasks) / n, 3)
+            entry.update(blind_strategies=blind, majority_answer=best, majority_baseline=blind[best]["exact"],
+                         chance=chance, near_chance=blind[best]["exact"] <= chance + NEAR_CHANCE_TOL,
+                         best_blind_f1={"strategy": best_f1, "f1": blind[best_f1]["f1"]},
+                         note="headline is exact match (F1 = 1.0); chance = one random option. Raw F1 gives "
+                              "partial credit, so blind guesses score higher on it (best_blind_f1)")
+            out[fam] = entry
+            continue
         if atype in ("point", "bbox", "sequence", "set"):
             entry.update(majority_baseline=None, chance=None, near_chance=None,
                          note="open answer; no single majority answer exists")
