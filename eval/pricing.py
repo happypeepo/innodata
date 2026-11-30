@@ -10,6 +10,7 @@ PRICES = {
     "mock": (0.0, 0.0),
     "gemini-robotics-er-2-preview": (2.00, 10.00),  # listings: $1/$5 intro to 2026-12-31, else $2/$10
     "gemini-3.1-pro-preview": (2.00, 12.00),        # <=200k-token prompts
+    "gemini-3-flash-preview": (0.50, 3.00),         # VERIFY; nominal on free-tier keys (actual spend $0)
     "claude-opus-5-5": (5.00, 25.00),               # VERIFY
     "gpt-6.1-sol": (2.00, 10.00),                   # VERIFY
 }

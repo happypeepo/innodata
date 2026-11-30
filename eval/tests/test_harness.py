@@ -136,3 +136,12 @@ def test_dry_run_calls_nothing(tmp_path, counting, capsys):
     assert main(["--model", "er2", "--data", str(FIXTURES), "--tasks", str(TASKS), "--out", str(tmp_path),
                  "--dry-run"]) == 0
     assert "calls to make" in capsys.readouterr().out and not (tmp_path / "gemini-robotics-er-2-preview.jsonl").exists()
+
+
+def test_subset_is_seeded_and_spread_across_families():
+    from collections import Counter
+    from eval.subset import pick
+    tasks = [{"task_id": f"t{f}{i}", "family": f} for f in ("F1", "F2", "F3") for i in range(50 if f != "F3" else 5)]
+    a = pick(tasks, 30, 0)
+    assert a == pick(tasks, 30, 0) and len(a) == 30 == len(set(a))
+    assert Counter(t[:3] for t in a) == {"tF1": 13, "tF2": 12, "tF3": 5}  # small family fully used, rest even

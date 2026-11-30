@@ -1,7 +1,13 @@
-"""Gemini API (google-genai): ER 2 and the Gemini generalist. Key: GEMINI_API_KEY."""
+"""Gemini API (google-genai): ER 2 and the Gemini generalist.
+
+Keys: GEMINI_API_KEY_1..N if set (calls rotate across them, to spread free-tier rate limits), else
+GEMINI_API_KEY. A key that is refused (403) or out of daily quota is dropped for the rest of the run.
+"""
 
 from __future__ import annotations
 
+import os
+import threading
 from pathlib import Path
 
 from .base import Adapter, Reply
@@ -16,8 +22,35 @@ class Gemini(Adapter):
         if client is None:
             from google import genai
 
-            client = genai.Client()
-        self.client = client
+            keys = [os.environ[k] for k in sorted(os.environ) if k.startswith("GEMINI_API_KEY_") and os.environ[k]]
+            v1beta = {"api_version": "v1beta"}  # preview models (ER 2, Flash preview) 404 on v1, the default in google-genai 3.x
+            self.clients = [genai.Client(api_key=k, http_options=v1beta) for k in keys] or [genai.Client(http_options=v1beta)]
+        else:
+            self.clients = [client]
+        self._i, self._lock = 0, threading.Lock()
+
+    def _next(self):
+        with self._lock:
+            self._i = (self._i + 1) % len(self.clients)
+            return self.clients[self._i]
+
+    def _drop(self, client):
+        with self._lock:
+            if len(self.clients) > 1 and client in self.clients:
+                self.clients.remove(client)
+                return True
+        return False
+
+    def _generate(self, **kw):
+        while True:
+            client = self._next()
+            try:
+                return client.models.generate_content(**kw)
+            except Exception as e:  # 429s are retried by the harness, which lands on the next key
+                code, msg = getattr(e, "code", None), str(e)
+                dead = code == 403 or (code == 429 and "PerDay" in msg)
+                if not (dead and self._drop(client)):
+                    raise
 
     def ask(self, system, parts, *, task, condition, run):
         t = self._types
@@ -26,7 +59,7 @@ class Gemini(Adapter):
         config = t.GenerateContentConfig(system_instruction=system)
         if self.thinking_budget is not None:
             config.thinking_config = t.ThinkingConfig(thinking_budget=self.thinking_budget)
-        resp = self.client.models.generate_content(model=self.model_id, contents=contents, config=config)
+        resp = self._generate(model=self.model_id, contents=contents, config=config)
         u = resp.usage_metadata
         # thinking tokens are billed as output (handoff: ER 2 output price includes thinking)
         out = (getattr(u, "candidates_token_count", 0) or 0) + (getattr(u, "thoughts_token_count", 0) or 0)
