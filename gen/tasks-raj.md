@@ -279,6 +279,7 @@ Role A owns and fills `counterfactuals` (F8), `goal` (F9) and `pair` (F10) in `s
     - `schema.check` and `gen.check` pass 390/390, and a 30-scene re-run is byte-identical.
     - B's `python -m tasks` makes 69 F9 tasks from real data (was 0; 30 rejected by B's visibility/uniqueness rules).
     - Timing: wall clock was 9.6 h because the Mac slept with the lid closed. CPU time was 6,699 s user, ≈ 14 min over 8 workers, right at the ~15 min target. **Re-time awake and on power.** If it is over, skip counterfactuals on `b` scenes first.
+    - Re-timed 2026-11-30, awake and on AC power, code cf70e6a: **1,006 s wall (16.8 min)**, 5,253 s user CPU. Other apps kept the load average at 55–128 the whole time (lldb, Android Studio, Spotlight). Per scene on one worker: median 18 s, p90 50 s, max 200 s; the slow tail is counterfactual cap hits and goal retries. Output is byte-identical to the 28 Nov set apart from `generator_version`.
 
 - [ ] **8.4 Regenerate and hand off.** Regenerate the 300 scenes; check that `schema.check` and `gen.check` pass and that B's `python -m tasks --data data/` produces F8/F9/F10 tasks. Commit, add a log line, open a PR.
 
