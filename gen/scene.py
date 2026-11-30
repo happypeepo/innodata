@@ -667,6 +667,13 @@ def count_distractors(objects: list[SceneObject]) -> int | None:
     return sum(1 for o in objects if o is not anchor and (o.color == anchor.color or o.shape == anchor.shape))
 
 
+def expected_cost(seed: int, ranges: dict | None = None) -> float:
+    """A rough cost estimate for scheduling: object count times stacking, drawn exactly as build_scene draws
+    them (the knobs come first from the scene's rng), without building anything."""
+    knobs = draw_knobs(make_rng(seed), {**DEFAULT_RANGES, **(ranges or {})})
+    return knobs.n_objects * (1.0 + knobs.stack_frac)
+
+
 def generate_scene_timed(seed: int, out_dir: str | Path, ranges: dict | None = None) -> tuple[str, int, float]:
     """generate_scene for a worker process: returns (scene_id, n_objects, seconds)."""
     t0 = time.time()

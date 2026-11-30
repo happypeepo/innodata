@@ -76,7 +76,8 @@ def main() -> None:
     except ValueError as e:
         ap.error(str(e))
     start = time.time()
-    seeds = [args.seed + i for i in range(args.n)]
+    # Most expensive scenes first, so the slow ones don't straggle at the end. Output doesn't depend on order.
+    seeds = sorted((args.seed + i for i in range(args.n)), key=lambda s: -scene.expected_cost(s, ranges))
     ctx = multiprocessing.get_context("spawn")
     with ProcessPoolExecutor(max_workers=min(args.workers, args.n), mp_context=ctx) as pool:
         futures = {pool.submit(scene.generate_scene_timed, seed, args.out, ranges): seed for seed in seeds}
