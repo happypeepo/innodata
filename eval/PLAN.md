@@ -1,6 +1,6 @@
 # Role C (Eval Harness): implementation plan
 
-> Owner: `@happypeepo`. Status: **approved 2026-11-25**. Phases 0–2 built (PRs #9 → #10 → #11, stacked, none reviewed yet). **Next: live pilot, then Phase 3.** Updated 2026-11-30.
+> Owner: `@happypeepo`. Status: **approved 2026-11-25**. Phases 0–2 merged to main 2026-12-01 (#9, #10, #11), with A's F8–F10 (#16), B's stack and D's report (#14). **Next: live pilot, then Phase 3.** Updated 2026-12-01; §1 table below is the 2026-11-30 snapshot.
 > Contracts this builds on: `AGENTS.md` (v1) + B's `schema/result.schema.json` and `validate/checkers.py` (PR #1, #2).
 
 ## 1. Where the project stands (2026-11-30)
@@ -125,9 +125,9 @@ Phase 2 notes:
 - Rough cost for the full plan from `--dry-run` maths (~1,000 tasks, 4 models, image + text-only, 3× repeats on 100): **~$30–60** before thinking tokens. The pilot replaces the guesses.
 
 ### Phase 3: real run (CP2 → CP3)
-- [ ] Generate 300 scenes + tasks locally (D8). Check the `tasks.jsonl` sha matches B's #15 run (`36d18cb87bafccef…`) before F8–F10 land.
+- [ ] Generate 300 scenes + tasks locally (D8). With #16 on main this should give B's 2026-11-30 run: 390 scenes, 920 tasks (F1–F8 100 each, F9 64, F10 56). Compare counts with B before freezing.
 - [ ] Write `data/subset_100.txt`: seeded, stratified by family (D's report and demo expect it).
-- [ ] **Freeze** `tasks.jsonl` once B's human spot-check is in and #13 (F8–F10) is merged. Until then, run ER 2 on F1–F7 only, so CP2 isn't blocked.
+- [ ] **Freeze** `tasks.jsonl`: unblocked (B's spot-check is in, 49/49 agree; F8–F10 merged via #16). Record its sha in the handoff Decisions table.
 - [ ] Dry run → post the cost estimate in handoff → go
 - [ ] ER 2 on all tasks first (CP2 = "≥1 model, ≥100 tasks") → hand to D early
 - [ ] Remaining models, `text_only`, `random`, 3× repeats on the subset, ER thinking ablation (D6)
