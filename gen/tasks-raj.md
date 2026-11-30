@@ -233,6 +233,58 @@ Tell Dhruv the first three: he reads your files and will be affected.
 ## Phase 7 — Merge
 
 - [ ] **7.1 `make smoke`** must pass before merging. [AGENTS] The `Makefile` doesn't exist yet; check whether someone has added it.
-- [ ] **7.2 Make sure the branch is pushed.** `git push -u origin gen/scene-generator`
-- [ ] **7.3 Open a PR into `main`.** You may merge your own PR inside `gen/`. Changes to shared files (`requirements.txt`, `Makefile`, `context/`) need one approval. [AGENTS]
+  - Status (2026-11-27): #12 was merged before any `Makefile` existed. The `Makefile` and `make smoke` arrive with C's PR #9, so run it once that lands.
+- [x] **7.2 Make sure the branch is pushed.** `git push -u origin gen/scene-generator`
+  - Result: pushed as `Raj-Shah19` on 2026-11-25.
+- [x] **7.3 Open a PR into `main`.** You may merge your own PR inside `gen/`. Changes to shared files (`requirements.txt`, `Makefile`, `context/`) need one approval. [AGENTS]
+  - Result: merged as #12 (merge commit fd58561).
 - [ ] **7.4 Format changes**, if you needed any: one PR that edits `schema/`, `fixtures/` and `AGENTS.md` together. Tag all owners, add only new optional fields, and log it in the Decisions table. [AGENTS]
+
+---
+
+## Phase 8 — F8/F9/F10 data (accepted 2026-11-27)
+
+Role A owns and fills `counterfactuals` (F8), `goal` (F9) and `pair` (F10) in `scene.json`. B's generators read them. This follows Dhruv's proposal on PR #9 and A's checklist in `AGENTS.md`. Targets: **F8 by 28 Nov, F9 + F10 by 30 Nov.** If either misses CP2, C runs F1–F7 first (lead's rule). Build everything on the rebuild API on `main`: `build_scene(seed, load_ranges(data_dir))`, `settle(sim)`, `render(sim, camera)`.
+
+- [x] **8.1 Counterfactuals (F8).** For each object that supports another one (the `bottom` of an object-on-object contact), rebuild the scene, delete that object, settle, and record every object that moved more than 2 cm: `counterfactuals[o] = {"moved": [...]}`. Only supporting objects get an entry. [AGENTS]
+  - Before coding: [decide] whether "moved" means position only or also rotation; what to do if the re-settle hits the step cap; whether objects that fall off the table count as moved (expected: yes).
+  - Done when: in a hand-built stack (B on A), deleting A gives `moved: ["B"]`; all 300 scenes pass `schema.check`; the added time per scene is measured.
+  - Decisions (Decisions table): position only (> 2 cm); cap hit → measured at the cap with a warning. Removal = move the object out of the world from the saved settled state, then restore exactly.
+  - Result (2026-11-27):
+    - Hand-built stack: removing A gives `{"o1": {"moved": ["o2"]}}`; the bystander is untouched. Chain A/B/C: removing A gives `["o2", "o3"]`, removing B gives `["o3"]`. Poses are bit-identical afterwards.
+    - 300 scenes: 615 entries (one per supporting object) in 260 scenes. 484 move 1 object, 111 move 2+ (max 6), and 20 move none; every one of those 20 has another support holding the object up. 43 re-settles (7%) hit the cap.
+    - `schema.check` and `gen.check` pass 300/300. Same seed is still byte-identical, and objects/contacts/occludes are unchanged.
+    - B's `python -m tasks` (PR #4 branch) now makes 188 F8 tasks from real data (was 0).
+    - Cost: 3.4 s of 9.6 s per scene on average (35%), heavy-tailed (11–13 s when re-settles hit the cap). The 300-scene run took 780 s under load average ~50; re-time on a quiet machine (was 7.7 min before F8).
+
+- [x] **8.2 F10 paired renders.** Move one object, re-render with the same camera, and write a before/after pair. [AGENTS] Format: `scene_id` `s_XXXXXXa` / `s_XXXXXXb` and `pair: {"before", "after", "moved"}` (B's schema).
+  - Before coding: [decide] which scenes get a pair (all, or a share); which object moves and how far (it must stay visible and must not knock others); whether the regular scene doubles as "before".
+  - Done when: pair scenes pass `schema.check`; only the moved object's pose changes; both images use identical camera matrices.
+  - Decisions (Decisions table): `--pair-frac` 0.33, decided per scene after all other draws, written as `a`/`b`. The moved object is free (nothing on it) and ≥ 30% visible. It is relocated 10–25 cm to a free spot and settled; a placement counts only if every other object stays within 5 mm and the object is ≥ 30% visible after. Up to 10 attempts, else the scene stays unpaired.
+  - Result (2026-11-27):
+    - 300 seeds → 390 scenes: 210 unpaired and 90 pairs (2 scenes found no valid placement).
+    - All 90 pairs: the moved object travels ≥ 10 cm, others stay ≤ 5 mm, it is ≥ 30% visible after, and cameras and ids are identical.
+    - Unpaired and `a` scenes are byte-identical to the pre-pair output.
+    - `schema.check` and `gen.check` pass 390/390, and a re-run is byte-identical.
+    - B's `python -m tasks` makes 69 F10 tasks from real data (was 0; 21 pairs rejected by B as "not describable as an option").
+    - The run took 1,077 s, over the ~15 min target, but the load average was 150–180 at the time. **Re-time on a quiet machine.** If it is still over, the after-scenes' counterfactuals could be skipped (B makes only F10 tasks from `b` scenes).
+
+- [x] **8.3 F9 goal scenes.** A scripted placement that succeeds or fails; the label comes from re-simulating. [AGENTS] Format: `goal: {"object", "relation", "target", "success"}`.
+  - Before coding: [decide] which relations (only `"on"`?); how failures are produced (an offset drop, a sphere on a sphere, …); the success/failure balance; which scenes get a goal.
+  - Done when: `goal` passes `schema.check`; each `success` matches the contact graph after settling; the success/failure split is near the chosen balance.
+  - Decisions (Decisions table): `--goal-frac` 0.33, sharing the pair draw (pair / goal / plain are exclusive). A free object is dropped `"on"` a flat-topped free object (a box or an upright cylinder; never the table), with centre/edge aims 50/50. Success = it rests on the target and not on the table. Resting on the target plus other objects is discarded as ambiguous. Both objects must be ≥ 30% visible.
+  - Result (2026-11-28):
+    - 300 seeds → 99 goal scenes, 51 successes and 48 failures (52%). Every label matches the settled contacts, and no ambiguous placements were kept. 1 scene found no valid placement.
+    - Plain and pair scenes are byte-identical to the pre-goal output.
+    - `schema.check` and `gen.check` pass 390/390, and a 30-scene re-run is byte-identical.
+    - B's `python -m tasks` makes 69 F9 tasks from real data (was 0; 30 rejected by B's visibility/uniqueness rules).
+    - Timing: wall clock was 9.6 h because the Mac slept with the lid closed. CPU time was 6,699 s user, ≈ 14 min over 8 workers, right at the ~15 min target. **Re-time awake and on power.** If it is over, skip counterfactuals on `b` scenes first.
+    - Re-timed 2026-11-30, awake and on AC power, code cf70e6a: **1,006 s wall (16.8 min)**, 5,253 s user CPU. Other apps kept the load average at 55–128 the whole time (lldb, Android Studio, Spotlight). Per scene on one worker: median 18 s, p90 50 s, max 200 s; the slow tail is counterfactual cap hits and goal retries. Output is byte-identical to the 28 Nov set apart from `generator_version`.
+    - Speed-up (2026-11-30, 4776c62): scenes are now submitted most-expensive-first (`expected_cost`: object count × (1 + stack fraction), drawn without building; rank correlation 0.64 with actual time). Straggler time fell from 46 s (4.6%) to 5 s (0.5%), and output stays byte-identical. The re-run still took 1,085 s (18.1 min), because other apps (Spotlight, lldb) pushed the load average to 60 and total CPU rose 15% (6,072 s vs 5,253 s). I first read the CPU time as suggesting ~11–12.5 min on an idle machine; see the correction below. The remaining levers change output, so they were not applied: no counterfactuals on `b` scenes (~4%), and an earlier counterfactual re-settle cap.
+    - Idle re-time (2026-11-30 13:11, code 8291358, AC power, nothing heavy started): **1,121 s (18.7 min)**, 6,107 s user CPU, byte-identical output.
+    - Correction: the high load averages (median 29, peak 108) appear whenever the generator runs, so they are not evidence of other apps. The workers are single-threaded and not QoS-throttled (a plain single-thread loop runs at performance-core speed). The one real competitor is a 36-day-old `lldb` holding one core.
+    - Realistic time on this laptop: **~17–19 min per 300 seeds (390 scenes)** with F8–F10 included. That is ~15 s CPU per scene: about half rendering (the shadowed main render is ~4.7 s), about a third counterfactual re-settles, the rest settling. Getting under 15 min needs less work per scene, not better scheduling.
+    - Decision (2026-11-30): **~17–19 min accepted** as Role A's run time (Decisions table in `context/handoff.md`). No output-changing speed-up applied.
+
+- [ ] **8.4 Regenerate and hand off.** Regenerate the 300 scenes; check that `schema.check` and `gen.check` pass and that B's `python -m tasks --data data/` produces F8/F9/F10 tasks. Commit, add a log line, open a PR.
+
