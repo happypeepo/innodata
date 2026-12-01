@@ -17,9 +17,9 @@ from pathlib import Path
 from report.analyze import read_jsonl
 from validate.checkers import load_scene, score
 
-LIVE_MODELS = ("mock", "er2", "gemini-pro", "claude", "gpt")
-KEY_FOR = {"er2": "GEMINI_API_KEY", "gemini-pro": "GEMINI_API_KEY", "claude": "ANTHROPIC_API_KEY",
-           "gpt": "OPENAI_API_KEY"}
+LIVE_MODELS = ("mock", "er2", "gemini-flash", "gemini-pro", "claude", "gpt")
+KEY_FOR = {"er2": "GEMINI_API_KEY", "gemini-flash": "GEMINI_API_KEY", "gemini-pro": "GEMINI_API_KEY",
+           "claude": "ANTHROPIC_API_KEY", "gpt": "OPENAI_API_KEY"}
 
 
 # ---------------------------------------------------------------- browse
@@ -104,8 +104,12 @@ def live_tasks(live_dir: Path, scene_id: str, seed: int = 0) -> list[dict]:
 
 
 def has_key(alias: str) -> bool:
+    """True if .env has a key for this model. Gemini also counts GEMINI_API_KEY_1..N (the eval rotates them)."""
     _load_env()
-    return alias == "mock" or bool(os.environ.get(KEY_FOR.get(alias, ""), ""))
+    if alias == "mock":
+        return True
+    name = KEY_FOR.get(alias, "")
+    return bool(name) and any(v for k, v in os.environ.items() if k == name or k.startswith(name + "_"))
 
 
 def _load_env() -> None:

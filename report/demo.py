@@ -109,7 +109,8 @@ def live(a) -> None:
         st.markdown(f"> {task['question']}")
         picks = st.multiselect("Models", core.LIVE_MODELS, default=["mock"],
                                format_func=lambda m: m if core.has_key(m) else f"{m} (no key)")
-        st.caption("Real models cost money per call (a few cents at most). mock is free.")
+        st.caption("Each real-model call uses one call of your quota (free-tier Gemini: 20 a day per model per key). "
+                   "mock is free and answers randomly.")
         go = st.button("Ask", disabled=not picks)
     with right:
         scene = load_scene(a.live_dir, scene_id)
