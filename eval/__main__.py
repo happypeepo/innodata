@@ -166,6 +166,8 @@ def main(argv=None):
     ap.add_argument("--thinking-budget", type=int, help="Gemini/ER 2 only; default = API default (PLAN D6)")
     ap.add_argument("--budget-usd", type=float, help="stop asking once this run has spent this much")
     ap.add_argument("--dry-run", action="store_true", help="print calls + estimated cost, call nothing")
+    ap.add_argument("--offline", action="store_true",
+                    help="call nothing: rebuild results + meta from the cache only (e.g. while quota is exhausted)")
     args = ap.parse_args(argv)
     load_dotenv()  # API keys from .env (gitignored); real environment variables win
 
@@ -187,12 +189,15 @@ def main(argv=None):
               f"(rough: {pricing.EST_TOKENS_PER_IMAGE} tok/image, {pricing.EST_TOKENS_OUT} tok out; prices in eval/pricing.py)")
         return 0
 
-    model = get_model(args.model, model_id=args.model_id, seed=args.seed, thinking_budget=args.thinking_budget)
-    name = model.model_id
+    if args.offline:  # no SDK, no key: only what is already cached
+        name = args.model_id or DEFAULT_IDS.get(args.model, args.model)
+    else:
+        model = get_model(args.model, model_id=args.model_id, seed=args.seed, thinking_budget=args.thinking_budget)
+        name = model.model_id
     pricing.cost(name, 0, 0)  # fail before any call if the model has no price
     cache = Cache(out / ".cache" / f"{name}.jsonl")
-    todo = plan_calls(tasks, args.data, conditions, args.runs, cache)
-    errors, spent = ask_missing(model, todo, cache, args.workers, args.budget_usd)
+    todo = [] if args.offline else plan_calls(tasks, args.data, conditions, args.runs, cache)
+    errors, spent = ({}, 0.0) if args.offline else ask_missing(model, todo, cache, args.workers, args.budget_usd)
     asked = len(todo)
     rows = build_rows(name, all_tasks, args.data, cache, errors)
 
