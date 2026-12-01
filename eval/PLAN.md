@@ -129,7 +129,7 @@ Phase 2 notes:
 - [x] Write `data/subset_100.txt`: seeded, stratified by family (D's report and demo expect it).
 - [x] **Freeze** `tasks.jsonl`: unblocked (B's spot-check is in, 49/49 agree; F8–F10 merged via #16). Record its sha in the handoff Decisions table. **Done: sha `c4586786e815c853…` (handoff Decisions).**
 - [x] Dry run: ER 2 1,840 calls ≈ $10.6, Flash ≈ $3.0 at list prices (actual $0 on free tier).
-- [ ] ER 2 on all tasks first (CP2 = "≥1 model, ≥100 tasks") → hand to D early. **Blocked (#23): free tier = 20 calls/day/model/key (~100/day with 5 keys); paid billing or ~18 days. Subset_100 image runs first on free quota.**
+- [ ] ER 2 on all tasks first (CP2 = "≥1 model, ≥100 tasks") → hand to D early. **Blocked (#23): free tier = 20 calls/day/model/key (~100/day with 5 keys); paid billing or ~18 days. Subset_100 image runs first on free quota; queued for the 2026-12-01 13:30 IST reset. `--offline` (#26) rebuilds results from cache for D meanwhile.**
 - [ ] Remaining models, `text_only`, `random`, 3× repeats on the subset, ER thinking ablation (D6) Claude/GPT/Pro blocked on keys (#24).
 - [ ] Sanity: image accuracy ≫ text-only ≈ random on spatial families. Parse-failure rate < 5% per model, otherwise fix the prompt and rerun that model.
 - [ ] Post spend + headline numbers in the handoff log. Hand `data/results/` (incl. `<model>.meta.json`) to D (zip on the team drive; `data/` isn't in git). D fills the `‹…›` numbers in `docs/pitch.md` from it.
