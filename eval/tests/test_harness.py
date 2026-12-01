@@ -145,3 +145,13 @@ def test_subset_is_seeded_and_spread_across_families():
     a = pick(tasks, 30, 0)
     assert a == pick(tasks, 30, 0) and len(a) == 30 == len(set(a))
     assert Counter(t[:3] for t in a) == {"tF1": 13, "tF2": 12, "tF3": 5}  # small family fully used, rest even
+
+
+def test_offline_rebuilds_from_cache_without_calling(tmp_path, monkeypatch):
+    from eval import __main__ as h
+    args = ["--model", "mock", "--data", str(FIXTURES), "--tasks", str(FIXTURES / "tasks.jsonl"), "--out", str(tmp_path)]
+    h.main(args + ["--limit", "3"])
+    before = (tmp_path / "mock.jsonl").read_text()
+    monkeypatch.setattr(h, "get_model", lambda *a, **k: (_ for _ in ()).throw(AssertionError("called")))
+    assert h.main(args + ["--offline"]) == 0
+    assert (tmp_path / "mock.jsonl").read_text() == before  # same rows, no adapter built
