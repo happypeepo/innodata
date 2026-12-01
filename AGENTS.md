@@ -31,7 +31,7 @@ Shared (edit by PR, tag the owner): `Makefile`, `requirements.txt`, `context/`.
 | Coordinates (model I/O) | Ask models for **`[y, x]` normalised to 0–1000** (the ER-native format). C converts back to pixels before scoring. | Fair to ER 2, easy to ask of the others |
 | Language | Python 3.11 | |
 | Primary model | `gemini-robotics-er-2-preview` | |
-| Comparison models | 2–3 general VLMs we have keys for (decide in handoff) + text-only baseline | |
+| Comparison models | `gemini-3-flash-preview` (`--model gemini-flash`) + text-only baseline. Claude / GPT / Gemini Pro join if keys with quota appear (open `role:C` issue). | Our Gemini keys are free tier: ER 2 and Flash work, Gemini Pro returns 429 (no quota). Decided 2026-12-01. |
 
 ## Task families (B owns these; A must supply the data each one needs)
 
@@ -136,6 +136,8 @@ Shipped in PR #2 (on `main`). C imports it directly; there is no stub.
 
 ## Work split
 
+> **Open work lives in GitHub issues, not in the checkboxes below.** The checklists here are the original plan, kept for reference. See *Working rules* 9.
+
 Every role can start at hour 0. Only one sync point: **B commits `schema/` + `fixtures/` (3 hand-made scenes + ~15 tasks + fake results) within the first hour.** Until then A, C and D read the contract above.
 
 Check any data folder against the contracts: `python -m schema.check --data fixtures/` (or `--data data/`). `fixtures/` uses the same layout as `data/`: `scenes/`, `images/`, `seg/`, `depth/`, `tasks.jsonl`, `results/<model>.jsonl`.
@@ -190,10 +192,15 @@ Check any data folder against the contracts: `python -m schema.check --data fixt
 6. **Generated data** (`data/`) is gitignored. Commit code + seeds + `fixtures/` only.
 7. **Contract changes:** a PR that edits `schema/` + `fixtures/` + this file together, tag all owners, additive only (new optional fields). Log it in the handoff Decisions table.
 8. **Async updates:** at the end of each work block, append one line to the log in `context/handoff.md` (done / next / blocked-on). Read it before you start.
+9. **Issues are the to-do list.** Every open task is a GitHub issue labelled with its role (`role:A`…`role:D`) and assigned to its owner; add `blocked` when it waits on someone else and say on what. Shared tasks carry both labels and both assignees.
+   - Pick up work from `gh issue list --assignee @me`. New work you find → open an issue first (labelled, assigned), then branch.
+   - Link the PR with `Closes #N` so merging closes it. Don't tick checkboxes in this file any more.
+   - Issues and PRs are public to the team: never paste keys, `.env` contents or personal data in them (rule 5).
 
 ## For coding agents
 
 - Stay inside your role's folders unless the task says otherwise.
 - Read `context/handoff.md` before acting. It holds the current decisions and log.
+- Find your open work with `gh issue list --label role:<X>`; reference the issue in your PR (`Closes #N`).
 - Run `make smoke` before proposing a commit.
 - Never create or "fix" reference answers by asking a model.

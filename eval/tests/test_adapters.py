@@ -70,6 +70,32 @@ def test_gemini_request_tokens_and_thinking_budget():
     assert rec.kw["contents"][0].inline_data.data == PNG
 
 
+def test_gemini_rotates_keys_and_drops_dead_ones():
+    pytest.importorskip("google.genai")
+    from eval.models.gemini_adapter import Gemini
+
+    class Err(Exception):
+        def __init__(self, code, msg=""):
+            super().__init__(msg); self.code = code
+
+    ok = NS(text="{}", usage_metadata=NS(prompt_token_count=1))
+    def client(fn): return NS(models=NS(generate_content=fn))
+    seen = []
+    def good(**kw): seen.append("good"); return ok
+    def denied(**kw): seen.append("denied"); raise Err(403)
+    def minute(**kw): seen.append("minute"); raise Err(429, "PerMinute")
+    g = Gemini("x", client=client(good))
+    g.clients = [client(good), client(denied)]
+    for _ in range(3):
+        g.ask(*prompt.build(TASK, FIXTURES, "text_only"), task=TASK, condition="text_only", run=0)
+    assert seen == ["denied", "good", "good", "good"] and len(g.clients) == 1   # 403 key dropped once
+    g.clients = [client(minute), client(good)]
+    g._i = 1  # next call lands on the per-minute-limited key
+    with pytest.raises(Err):
+        g.ask(*prompt.build(TASK, FIXTURES, "text_only"), task=TASK, condition="text_only", run=0)
+    assert len(g.clients) == 2  # per-minute 429 is left to the harness retry, key kept
+
+
 class Flaky(Adapter):
     def __init__(self, errors):
         self.errors, self.calls = list(errors), 0

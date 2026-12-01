@@ -9,11 +9,12 @@ from .mock import Mock
 DEFAULT_IDS = {
     "mock": "mock",
     "er2": "gemini-robotics-er-2-preview",      # primary; confirmed on ai.google.dev
-    "gemini-pro": "gemini-3.1-pro-preview",     # VERIFY
+    "gemini-pro": "gemini-3.1-pro-preview",     # in the model list, but free-tier keys get 429 (no quota)
+    "gemini-flash": "gemini-3-flash-preview",   # generalist baseline that free-tier keys can call (2026-12-01)
     "claude": "claude-opus-5-5",
     "gpt": "gpt-6.1-sol",                       # VERIFY
 }
-PROVIDER = {"er2": "gemini", "gemini-pro": "gemini", "claude": "anthropic", "gpt": "openai"}
+PROVIDER = {"er2": "gemini", "gemini-pro": "gemini", "gemini-flash": "gemini", "claude": "anthropic", "gpt": "openai"}
 REGISTRY = {"mock": Mock}  # extra adapters (tests) can be registered by name
 
 
