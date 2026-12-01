@@ -70,13 +70,23 @@ def _run(*args: str) -> None:
         raise RuntimeError(f"python -m {' '.join(args)} failed:\n{done.stderr[-2000:]}")
 
 
-def render(seed: int, live_dir: Path, counterfactuals: bool = True) -> str:
-    """Generate scene `seed` into live_dir (once) and fill its F8 labels. Returns the scene id."""
-    scene_id = f"s_{seed:06d}"
-    if not (live_dir / "scenes" / f"{scene_id}.json").exists():
+def _rendered(seed: int, live_dir: Path) -> str | None:
+    """The id gen gave scene `seed`: s_XXXXXX, or s_XXXXXXa when the seed became an F10 pair."""
+    for scene_id in (f"s_{seed:06d}", f"s_{seed:06d}a"):
+        if (live_dir / "scenes" / f"{scene_id}.json").exists():
+            return scene_id
+    return None
+
+
+def render(seed: int, live_dir: Path) -> str:
+    """Generate scene `seed` into live_dir (once). gen fills the F8 counterfactuals and, for some seeds,
+    an F9 goal or an F10 pair itself. Returns the scene id."""
+    scene_id = _rendered(seed, live_dir)
+    if scene_id is None:
         _run("gen", "--seed", str(seed), "--n", "1", "--out", str(live_dir), "--workers", "1")
-        if counterfactuals:
-            _run("gen.counterfactuals", "--data", str(live_dir), "--only", scene_id, "--workers", "1")
+        scene_id = _rendered(seed, live_dir)
+    if scene_id is None:
+        raise RuntimeError(f"gen wrote no scene for seed {seed} in {live_dir}")
     return scene_id
 
 
@@ -87,6 +97,9 @@ def live_tasks(live_dir: Path, scene_id: str, seed: int = 0) -> list[dict]:
 
     tasks, _ = generate(live_dir, seed)
     scenes = {scene_id: load_scene(live_dir, scene_id)}
+    after = (scenes[scene_id].get("pair") or {}).get("after")
+    if after:   # F10's rule check reads the after-scene too
+        scenes[after] = load_scene(live_dir, after)
     return [t for t in tasks if t["scene_id"] == scene_id and not check(t, scenes)]
 
 

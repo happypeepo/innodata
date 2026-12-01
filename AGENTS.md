@@ -174,12 +174,12 @@ Check any data folder against the contracts: `python -m schema.check --data fixt
 - **Done when:** `python -m eval --model <name> --tasks data/tasks.jsonl` resumes safely and writes `results.jsonl`.
 
 ### D — Analysis & Story (`report/`, `docs/`, `README.md`)
-- [ ] `report/analyze.py`: accuracy by model × family, and by model × each difficulty knob (curves). Bootstrap 95% CIs. Image vs. text-only gap.
-- [ ] Failure gallery: images with the model's point/box drawn next to the reference, grouped by failure type (wrong referent, off-object, relation flip, hallucinated count).
-- [ ] `docs/application.md`: robot picking use case, why each error type matters physically, how scoring separates right from wrong.
-- [ ] `docs/limitations.md`: sim-to-real gap, primitive objects, template language, small N, budget limits.
-- [ ] Demo: Streamlit/Gradio page. Pick a seed → render a scene → ask → show each model's answer overlaid with ✓/✗.
-- [ ] Pitch slides / talk track (5 criteria → 5 sections). Keep README current.
+- [x] `report/analyze.py`: accuracy by model × family, and by model × each difficulty knob (curves). Bootstrap 95% CIs. Image vs. text-only gap.
+- [x] Failure gallery: images with the model's point/box drawn next to the reference, grouped by failure type (wrong referent, off-object, relation flip, hallucinated count).
+- [x] `docs/application.md`: robot picking use case, why each error type matters physically, how scoring separates right from wrong.
+- [x] `docs/limitations.md`: sim-to-real gap, primitive objects, template language, small N, budget limits.
+- [x] Demo: Streamlit/Gradio page. Pick a seed → render a scene → ask → show each model's answer overlaid with ✓/✗.
+- [x] Pitch slides / talk track (5 criteria → 5 sections). Keep README current. (Talk track: `docs/pitch.md`; model numbers wait on the real runs, #21.)
 - **Done when:** `python -m report --results data/results/` builds `report/out/` (charts + HTML/MD summary) from fixtures *and* from real data.
 
 ## Working rules

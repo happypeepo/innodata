@@ -36,3 +36,12 @@ def test_missing_results_folder_is_empty():
 
 def test_mock_needs_no_key():
     assert core.has_key("mock")
+
+
+def test_rendered_finds_plain_and_pair_scenes(tmp_path):
+    (tmp_path / "scenes").mkdir()
+    assert core._rendered(7, tmp_path) is None
+    (tmp_path / "scenes" / "s_000007a.json").write_text("{}")   # gen writes a pair seed as s_XXXXXXa/b
+    assert core._rendered(7, tmp_path) == "s_000007a"
+    (tmp_path / "scenes" / "s_000008.json").write_text("{}")
+    assert core._rendered(8, tmp_path) == "s_000008"

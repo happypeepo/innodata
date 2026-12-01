@@ -37,24 +37,29 @@ What this benchmark does not show, and why a reader should be careful with the n
 
 ## Small N
 
-- About 1,000 tasks over 10 families is roughly 100 per family, fewer once split by difficulty
-  knob. Confidence intervals are wide for single cells (for example, F10 with high occlusion).
+- 920 tasks over 10 families: 100 per family for F1–F8, 64 for F9 and 56 for F10, fewer once
+  split by difficulty knob. While model runs are limited by free-tier quota, results start on a
+  100-task subset (10 per family), where intervals are wider still. Confidence intervals are wide for single cells (for example, F10 with high occlusion).
   The report always shows 95% bootstrap intervals; differences inside them are not claimed.
-- 300 base scenes are generated from one seed range. Tasks from the same scene are not independent,
+- 300 seeds (390 scenes, counting F10 after-images) are generated from one seed range. Tasks from the same scene are not independent,
   but the bootstrap resamples tasks, not scenes, so intervals are somewhat too narrow.
 - Repeat runs (variance) cover only a 100-task subset, not the full set.
-- F8 and F10 need extra physics reruns and paired renders, so they have fewer tasks than the
+- F9 and F10 need goal placements and paired renders, so they have fewer tasks than the
   single-image families.
 
-## Budget limits
+## Budget and model limits
 
-- The total API budget is $100. That allows one main run per model, a text-only run, 3 repeats on
-  a 100-task subset, and one ER 2 thinking-budget ablation. It does not allow a sweep over prompts,
-  image sizes or sampling settings.
+- Our Gemini keys are free tier: 20 calls a day per model per key. The harness rotates several
+  keys and caches every answer, so actual spend is $0, but runs take days: the 100-task subset
+  comes first, then the full set. The `cost_usd` in results is a list-price estimate. There is no
+  room for a sweep over prompts, image sizes or sampling settings.
 - Sampling uses each provider's default (several current models reject temperature 0), so answers
   are not deterministic. Variance from the repeat runs is reported instead.
-- Four models are compared: ER 2, one Gemini generalist, one Claude, one GPT. No open-weight
-  model is included, and model versions are previews that may change after our runs.
+- So far two models are compared: ER 2 and one general model, Gemini 3 Flash. Gemini 3.1 Pro has
+  no free-tier quota, and we have no Claude or GPT keys; they can be added through the same
+  harness if keys appear. Flash is a fast, cheaper model, so "ER 2 beats a generalist" here
+  means beating Flash, not the strongest general models. No open-weight model is included, and
+  model versions are previews that may change after our runs.
 
 ## Reference answers
 

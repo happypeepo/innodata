@@ -94,10 +94,9 @@ def live(a) -> None:
     left, right = st.columns([1, 2])
     with left:
         seed = st.number_input("Seed", min_value=0, value=1000, step=1)
-        cf = st.checkbox("Compute counterfactuals (F8), ~5 s", value=True)
         if st.button("Render scene", type="primary"):
-            with st.spinner("Generating and settling physics…"):
-                st.session_state.live = core.render(int(seed), a.live_dir, cf)
+            with st.spinner("Generating, settling physics and re-running it for counterfactuals…"):
+                st.session_state.live = core.render(int(seed), a.live_dir)
         scene_id = st.session_state.get("live")
         if not scene_id:
             st.caption("Render a scene to start. It is written to " + str(a.live_dir))
