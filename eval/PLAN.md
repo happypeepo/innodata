@@ -115,7 +115,7 @@ Phase 1 notes:
 ### Phase 2: real models (~3 h)
 - [x] `gemini_adapter.py` (ER 2 + generalist; `--thinking-budget`), `anthropic_adapter.py`, `openai_adapter.py`, each with token counts from the response (tested against fake clients)
 - [x] Retry/backoff, concurrency limit, `error` field, `--budget-usd`, `--dry-run` with `pricing.py`
-- [ ] **Live pilot** (keys reportedly in `.env` as of 2026-11-30; run interrupted, nothing called yet): `--limit 3` per model on fixtures. Also checks the two unverified ids (`gemini-3.1-pro-preview`, `gpt-6.1-sol`) and the prices in `eval/pricing.py`. Eyeball raw responses and fix prompt/parse issues **before** freezing the prompt (bump `prompt_version`).
+- [x] **Live pilot** (2026-12-01, fixtures, image + text_only): ER 2 and Gemini 3 Flash work (0 parse failures; Flash 100% image vs ~10% text-only). Gemini 3.1 Pro: 429, free-tier keys have no quota. No Claude/OpenAI keys (#24). Fixes: key rotation across `GEMINI_API_KEY_1..N`, `api_version=v1beta` (preview models 404 on v1 in google-genai 3.x). Real tokens ≈ 1.2k in / 300 out per image call.
 
 Phase 2 notes:
 - **Defaults applied (D1, D9, 2026-11-26):** `--model er2` → `gemini-robotics-er-2-preview`, `gemini-pro` → `gemini-3.1-pro-preview`, `claude` → `claude-opus-5-5`, `gpt` → `gpt-6.1-sol`. Override any of them with `--model-id`. Team budget **$100**, posting in the handoff at $70. **VERIFY the gemini-pro and gpt ids and all prices** before the paid run: third-party listings disagree, and where they conflict `eval/pricing.py` uses the higher price. A wrong id fails on the first call (404, not retried).
@@ -125,12 +125,12 @@ Phase 2 notes:
 - Rough cost for the full plan from `--dry-run` maths (~1,000 tasks, 4 models, image + text-only, 3× repeats on 100): **~$30–60** before thinking tokens. The pilot replaces the guesses.
 
 ### Phase 3: real run (CP2 → CP3)
-- [ ] Generate 300 scenes + tasks locally (D8). With #16 on main this should give B's 2026-11-30 run: 390 scenes, 920 tasks (F1–F8 100 each, F9 64, F10 56). Compare counts with B before freezing.
-- [ ] Write `data/subset_100.txt`: seeded, stratified by family (D's report and demo expect it).
-- [ ] **Freeze** `tasks.jsonl`: unblocked (B's spot-check is in, 49/49 agree; F8–F10 merged via #16). Record its sha in the handoff Decisions table.
-- [ ] Dry run → post the cost estimate in handoff → go
-- [ ] ER 2 on all tasks first (CP2 = "≥1 model, ≥100 tasks") → hand to D early
-- [ ] Remaining models, `text_only`, `random`, 3× repeats on the subset, ER thinking ablation (D6)
+- [x] Generate 300 scenes + tasks locally (D8). With #16 on main this should give B's 2026-11-30 run: 390 scenes, 920 tasks (F1–F8 100 each, F9 64, F10 56). Compare counts with B before freezing. **Done 2026-12-01: identical counts.**
+- [x] Write `data/subset_100.txt`: seeded, stratified by family (D's report and demo expect it).
+- [x] **Freeze** `tasks.jsonl`: unblocked (B's spot-check is in, 49/49 agree; F8–F10 merged via #16). Record its sha in the handoff Decisions table. **Done: sha `c4586786e815c853…` (handoff Decisions).**
+- [x] Dry run: ER 2 1,840 calls ≈ $10.6, Flash ≈ $3.0 at list prices (actual $0 on free tier).
+- [ ] ER 2 on all tasks first (CP2 = "≥1 model, ≥100 tasks") → hand to D early. **Blocked (#23): free tier = 20 calls/day/model/key (~100/day with 5 keys); paid billing or ~18 days. Subset_100 image runs first on free quota.**
+- [ ] Remaining models, `text_only`, `random`, 3× repeats on the subset, ER thinking ablation (D6) Claude/GPT/Pro blocked on keys (#24).
 - [ ] Sanity: image accuracy ≫ text-only ≈ random on spatial families. Parse-failure rate < 5% per model, otherwise fix the prompt and rerun that model.
 - [ ] Post spend + headline numbers in the handoff log. Hand `data/results/` (incl. `<model>.meta.json`) to D (zip on the team drive; `data/` isn't in git). D fills the `‹…›` numbers in `docs/pitch.md` from it.
 
