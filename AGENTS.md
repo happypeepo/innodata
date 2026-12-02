@@ -194,7 +194,7 @@ Check any data folder against the contracts: `python -m schema.check --data fixt
 8. **Async updates:** at the end of each work block, append one line to the log in `context/handoff.md` (done / next / blocked-on). Read it before you start.
 9. **Issues are the to-do list.** Every open task is a GitHub issue labelled with its role (`role:A`…`role:D`) and assigned to its owner; add `blocked` when it waits on someone else and say on what. Shared tasks carry both labels and both assignees.
    - Pick up work from `gh issue list --assignee @me`. New work you find → open an issue first (labelled, assigned), then branch.
-   - Link the PR with `Closes #N` so merging closes it. Don't tick checkboxes in this file any more.
+   - Link the PR with `Closes #N` so merging closes it. Don't use the checkboxes in this file to track work any more; the one exception is ticking your own role's boxes when the role is done (#18, #19).
    - Issues and PRs are public to the team: never paste keys, `.env` contents or personal data in them (rule 5).
 
 ## For coding agents

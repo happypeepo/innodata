@@ -119,7 +119,7 @@ model's answer drawn on the image with ✓/✗. Keep the terminal with `make smo
 > questions. *(Render a new seed live.)* This scene didn't exist a minute ago. Here are its
 > validated questions; ask one, and you get each model's answer scored on the spot.
 >
-> `make smoke` runs the whole pipeline (fixtures → tasks → mock model → report → **229 tests**)
+> `make smoke` runs the whole pipeline (fixtures → tasks → mock model → report → **over 200 tests**)
 > with no API keys. Every model answer is cached, so a rerun costs nothing, and each results file
 > records the hash of the task file it was run on. 300 seeds (390 scenes, physics reruns included) take 12 to 19 minutes on a laptop.
 >
@@ -137,6 +137,7 @@ model's answer drawn on the image with ✓/✗. Keep the terminal with `make smo
 - [ ] `report/out/index.html` open in a second tab, scrolled to the family chart.
 - [ ] Backup: screenshots of the demo and the charts, in case the Wi-Fi or an API is down.
 - [ ] Every `‹…›` above is filled in from the files, and checked against the intervals.
+- [ ] Run `make smoke` once on the demo machine; if you quote the test count, use the number it prints.
 
 ## Likely questions
 

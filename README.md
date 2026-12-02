@@ -88,7 +88,7 @@ streamlit run report/demo.py -- --data data/                                   #
 ```
 
 - **Benchmark answers:** pick a scene and a question, and see every model's stored answer drawn on the image (aqua = reference, orange = the model's point or box) with ✓/✗ and the failure type. Switch to `text_only` to see the same question answered without the image.
-- **New scene (live):** pick a seed, render a fresh scene (physics, counterfactuals and, for some seeds, an F9 goal or F10 pair; ~10 s), pick one of its validated questions and ask `mock` or any model with a key in `.env` (each real call uses one call of the free-tier quota). Needs `gen/`, `tasks/` and `eval/` on the checkout.
+- **New scene (live):** pick a seed, render a fresh scene (physics, counterfactuals and, for some seeds, an F9 goal or F10 pair; ~10 s), pick one of its validated questions and ask `mock` or any model with a key in `.env` (Gemini calls use the free-tier quota; Claude and GPT calls are billed). Needs `gen/`, `tasks/` and `eval/` on the checkout.
 
 ## Outputs
 

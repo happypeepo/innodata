@@ -91,25 +91,39 @@ def render(seed: int, live_dir: Path) -> str:
 
 
 def live_tasks(live_dir: Path, scene_id: str, seed: int = 0) -> list[dict]:
-    """The scene's tasks, made by B's generators and kept only if they pass B's validity rules."""
-    from tasks.__main__ import generate
+    """The scene's tasks, made by B's generators and kept only if they pass B's validity rules.
+
+    Only this scene (and its F10 after-scene) is read, not every scene ever rendered into live_dir. The
+    output matches `tasks.generate` for this scene: same per-scene RNG, family order and task ids."""
+    from collections import Counter
+    from random import Random
+
+    from tasks.templates import FAMILIES
     from validate.rules import check
 
-    tasks, _ = generate(live_dir, seed)
-    scenes = {scene_id: load_scene(live_dir, scene_id)}
-    after = (scenes[scene_id].get("pair") or {}).get("after")
-    if after:   # F10's rule check reads the after-scene too
+    scene = load_scene(live_dir, scene_id)
+    scenes = {scene_id: scene}
+    after = (scene.get("pair") or {}).get("after")
+    if after:   # F10 reads the after-scene, for the question and for its rule check
         scenes[after] = load_scene(live_dir, after)
-    return [t for t in tasks if t["scene_id"] == scene_id and not check(t, scenes)]
+    rng, num, tasks = Random(f"{seed}:{scene_id}"), scene_id[2:8], []
+    for fam in FAMILIES:
+        for i, t in enumerate(FAMILIES[fam](scene, rng, Counter(), {"scenes": scenes}), 1):
+            t["task_id"] = f"t_{num}_{fam}_{i:02d}"
+            tasks.append(t)
+    return [t for t in tasks if not check(t, scenes)]
 
 
 def has_key(alias: str) -> bool:
-    """True if .env has a key for this model. Gemini also counts GEMINI_API_KEY_1..N (the eval rotates them)."""
+    """True if .env has a key for this model. Gemini also counts GEMINI_API_KEY_1..N (its adapter rotates them)."""
     _load_env()
     if alias == "mock":
         return True
     name = KEY_FOR.get(alias, "")
-    return bool(name) and any(v for k, v in os.environ.items() if k == name or k.startswith(name + "_"))
+    if name == "GEMINI_API_KEY":   # only the Gemini adapter rotates numbered keys
+        return any(v for k, v in os.environ.items()
+                   if k == name or (k.startswith(name + "_") and k[len(name) + 1:].isdigit()))
+    return bool(name) and bool(os.environ.get(name))
 
 
 def _load_env() -> None:
