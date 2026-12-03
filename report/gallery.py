@@ -68,6 +68,10 @@ def _label(o: dict) -> str:
 def draw(task: dict, row: dict, scene: dict, data: Path) -> Image.Image:
     """The task's last image with the reference (aqua) and the model's answer (orange) drawn on it."""
     img = Image.open(data / task["images"][-1]).convert("RGB")
+    pair = scene.get("pair") or {}
+    if pair.get("after") and task["images"][-1] != scene["image_path"]:
+        # F10 draws on the after image, so mark objects where they are in the after-scene, not the before one
+        scene = load_scene(data, pair["after"])
     arr = np.asarray(img).copy()
     ref, p = task["reference"], row.get("parsed") or {}
     objs = {o["id"]: o for o in scene["objects"]}
