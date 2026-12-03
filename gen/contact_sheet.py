@@ -1,5 +1,7 @@
 """Contact sheet of N scenes for eyeballing, plus a "no object touches the border" check.
 
+Role A's 20-scene preview (AGENTS.md). F8/F9/F10 data comes from `python -m gen` itself (gen/scene.py).
+
 The sheet draws every object's bbox in its own colour with its id, so a wrong colour
 name, a mis-sized box or a low-contrast object (yellow/orange on the beige table) is
 easy to spot. The border check runs over every scene, not just the sampled ones.
