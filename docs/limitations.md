@@ -65,8 +65,8 @@ What this benchmark does not show, and why a reader should be careful with the n
 
 - References come from simulator state, never from a model, but the generator and task code can
   still have bugs. Two checks bound this: `validate/independent.py` re-derives answers from the raw
-  seg/depth arrays (F8 and F9 can't be re-derived from one image and are reported as not checkable),
-  and a 50-task human spot-check estimates the reference error rate. A 50-task sample can only bound
-  that rate roughly.
+  seg/depth arrays (F8 and F9 can't be re-derived from one image, nor can 41 F5–F7 tasks, mostly F6;
+  all are reported as not checkable), and a 49-task human spot-check estimates the reference error
+  rate. A 49-task sample can only bound that rate roughly (0/49 allows up to ~6%).
 - The visibility thresholds (30% to be a target, 10% to be counted) and the F4 3 cm depth margin are
   design choices. Changing them changes which tasks exist, not how they are scored.

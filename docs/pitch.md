@@ -51,14 +51,14 @@ question with its reference answer drawn in aqua.
 >
 > And we checked the answer key itself, two ways. A second script re-derives the answers from the
 > raw pixels without reading the simulator's contact graph: it agrees on **100% of the 715
-> tasks** it can check. A person checked 49 tasks by eye, 5 per family: **49 out of 49** agree.
+> tasks** it can check. A person checked 49 tasks by eye, 5 per family (4 for F6): **49 out of 49** agree.
 > Of 920 questions, none breaks a validity rule. Models are scored by a
 > geometric check, never an AI judge: did the point land inside the mask, does the box overlap
 > by at least half.
 
 **Numbers** (frozen set: 390 scenes, 920 tasks, `gen --seed 0`, `tasks --seed 0`): 0 rule
-failures; independent re-derivation 100% on 715 checkable tasks (F8/F9 come from physics
-reruns, so a single image can't re-derive them); human spot-check 49/49, reference error 0%
+failures; independent re-derivation 100% on 715 checkable tasks (the other 205: 164 F8/F9 tasks
+come from physics reruns, and 41 F5–F7 tasks, mostly F6, can't be decided from pixels alone); human spot-check 49/49, reference error 0%
 (0/49 still allows a true rate up to ~6%); always giving the most common answer scores
 at chance (e.g. F5 0.26 vs 0.255, F8 0.24 vs 0.265, F9 0.50 vs 0.50).
 

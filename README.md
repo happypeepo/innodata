@@ -10,7 +10,7 @@ A robot arm looking at a cluttered table has to answer "which thing, where, and 
 
 1. **Generates** cluttered tabletop scenes in PyBullet (`gen/`). Physics settles every object, so we know each one's mask, depth, 3D pose, what it rests on and what hides it.
 2. **Asks questions** in 10 task families (F1–F10) built from that scene data (`tasks/`), and rejects any question that is ambiguous, hidden or guessable (`validate/rules.py`).
-3. **Takes reference answers from the simulator, never from a model.** Counterfactual (F8) and placement (F9) answers come from re-running the physics. Answers are re-derived independently from the raw seg/depth arrays (`validate/independent.py`), and a human spot-checks 50 of them (`validate/spotcheck.py`).
+3. **Takes reference answers from the simulator, never from a model.** Counterfactual (F8) and placement (F9) answers come from re-running the physics. Answers are re-derived independently from the raw seg/depth arrays (`validate/independent.py`), and a human spot-checks 49 of them (`validate/spotcheck.py`).
 4. **Evaluates** ER 2 against a general model (Gemini 3 Flash so far; Claude, GPT and Gemini Pro once we have keys) on the same prompts, with and without the image (`eval/`), and scores every answer with a deterministic geometric check: point in mask, box IoU ≥ 0.5, exact match, valid order, set F1 (`validate/checkers.py`).
 5. **Reports** accuracy by model × family and × difficulty knob with 95% bootstrap CIs, the image-vs-text-only gap, run-to-run spread, cost, and a failure gallery (`report/`).
 
@@ -106,8 +106,8 @@ From the frozen task set (`gen --seed 0 --n 300`, `tasks --seed 0`: 390 scenes, 
 | Check | Result |
 |---|---|
 | Validity rules (`validate/rules.py`): one matching object, target ≥ 30% visible, F4 depth gap ≥ 3 cm, labels agree with simulator state | 0 of 920 kept tasks fail |
-| Independent re-derivation (`validate/independent.py`): answers recomputed from the raw seg/depth arrays, without the generator's contact graph | 100% agreement on the 715 tasks it can check. F8 and F9 come from physics reruns and can't be re-derived from one image. |
-| Human spot-check (`validate/spotcheck.py`, 5 per family) | 49/49 agree, reference error rate 0% (`validate/evidence/human_check_seed0.jsonl`) |
+| Independent re-derivation (`validate/independent.py`): answers recomputed from the raw seg/depth arrays, without the generator's contact graph | 100% agreement on the 715 tasks it can check. The other 205: 164 F8/F9 tasks come from physics reruns, and 41 F5–F7 tasks (36 of them F6) can't be decided from the pixels alone. |
+| Human spot-check (`validate/spotcheck.py`, 5 per family, 4 for F6) | 49/49 agree, reference error rate 0% (`validate/evidence/human_check_seed0.jsonl`) |
 | Blind baselines (always give the most common answer) | near chance in every family with one right answer: F4 0.50 (chance 0.50), F5 0.26 (0.255), F8 0.24 (0.265, exact match), F9 0.50 (0.50), F10 0.27 (0.26); F3's most common count covers 11% of tasks. Pointing, boxes and orders (F1, F2, F6, F7) have no single answer to guess. |
 
 A 49-task spot-check can only bound the reference error roughly (0/49 is consistent with a true rate up to about 6%).
@@ -117,7 +117,7 @@ A 49-task spot-check can only bound the reference error roughly (0/49 is consist
 | Weight | Criterion | Where we address it |
 |---|---|---|
 | 25% | Working implementation & repeatability | `make smoke` runs fixtures → tasks → mock eval → report → tests. Every stage takes `--seed`; same seed gives byte-identical scenes and tasks. Eval caches every answer and records the tasks file hash. |
-| 25% | Validity & validation evidence | References from simulator state, never a model; F8/F9 from physics reruns. On the frozen set (920 tasks): 0 validity-rule failures (uniqueness, ≥ 30% visible, 3 cm margin); independent re-derivation from raw seg/depth agrees on 100% of the 715 tasks it can check (F8/F9 need physics); human spot-check 49/49 agree (reference error 0%); blind baselines near chance. All in `validation_report.json` and `validate/evidence/`. See [Validation evidence](#validation-evidence). |
+| 25% | Validity & validation evidence | References from simulator state, never a model; F8/F9 from physics reruns. On the frozen set (920 tasks): 0 validity-rule failures (uniqueness, ≥ 30% visible, 3 cm margin); independent re-derivation from raw seg/depth agrees on 100% of the 715 tasks it can check (F8/F9 need physics; 41 F5–F7 tasks can't be decided from pixels); human spot-check 49/49 agree (reference error 0%); blind baselines near chance. All in `validation_report.json` and `validate/evidence/`. See [Validation evidence](#validation-evidence). |
 | 20% | Meaningful variation | 10 families from pointing to counterfactuals. Difficulty knobs (objects, occlusion, distractors, camera, lighting, scale, stacking) recorded on every task and sliced in the report. |
 | 15% | Original approach & engineering judgement | Deterministic checkers instead of an LLM judge, text-only baseline, budget cap and dry-run, free-tier key rotation with an answer cache, [`docs/limitations.md`](docs/limitations.md). |
 | 15% | Practical impact & communication | [`docs/application.md`](docs/application.md): what each error costs a robot. Report with failure gallery; Streamlit demo (`report/demo.py`). |
