@@ -67,7 +67,8 @@ rates, majority baselines), README "Validation evidence", `validate/evidence/hum
 
 ## 3. Ten ways to be wrong (1:45–2:45)
 
-**On screen:** a 2×5 grid, one example image and question per family.
+**On screen:** a 2×5 grid, one example image and question per family
+(`python -m report.family_grid --data data/` → `report/out/family_grid.png`).
 
 > We ask ten kinds of question, from easy to hard for a robot. *Where*: point to an object, draw
 > a box around it, point to something you can pick up freely. *What's there*: count objects that
