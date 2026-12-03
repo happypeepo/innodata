@@ -86,6 +86,7 @@ Shared (edit by PR, tag the owner): `Makefile`, `requirements.txt`, `context/`.
 - `seg_path` is a PNG where pixel value = `seg_id`. Masks derive from it, so there's no per-object mask file.
 - `counterfactuals` is filled only for objects that support something (cost control).
 - `pair` is set for F10 scenes: `{"before": "s_000123a", "after": "s_000123b", "moved": ["o3"]}`.
+- `difficulty` may also carry two optional knobs from `python -m gen`, which B copies onto tasks: `scale` (the per-scene size multiplier, `--scale-range`, 1.0 by default) and `stacked` (how many objects rest on another object, measured after settling).
 - F9 scenes add `"goal": {"object": "o2", "relation": "on", "target": "o7", "success": true}`.
 
 ### 2. `tasks.jsonl` (B → C), one task per line, in `data/tasks.jsonl`
