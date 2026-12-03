@@ -17,7 +17,7 @@ action, and the control model cannot fix it.
 
 Gemini Robotics-ER 2 is built for exactly this step and answers in machine-checkable formats
 (normalised points and boxes). We compare it with general frontier VLMs on the same questions to
-answer: **does the specialist beat the generalists, and where does each one break?**
+answer: **does the specialist beat general models, and where does each one break?**
 
 ## Why each error type matters physically
 

@@ -17,9 +17,9 @@ from pathlib import Path
 from report.analyze import read_jsonl
 from validate.checkers import load_scene, score
 
-LIVE_MODELS = ("mock", "er2", "gemini-pro", "claude", "gpt")
-KEY_FOR = {"er2": "GEMINI_API_KEY", "gemini-pro": "GEMINI_API_KEY", "claude": "ANTHROPIC_API_KEY",
-           "gpt": "OPENAI_API_KEY"}
+LIVE_MODELS = ("mock", "er2", "gemini-flash", "gemini-pro", "claude", "gpt")
+KEY_FOR = {"er2": "GEMINI_API_KEY", "gemini-flash": "GEMINI_API_KEY", "gemini-pro": "GEMINI_API_KEY",
+           "claude": "ANTHROPIC_API_KEY", "gpt": "OPENAI_API_KEY"}
 
 
 # ---------------------------------------------------------------- browse
@@ -70,29 +70,60 @@ def _run(*args: str) -> None:
         raise RuntimeError(f"python -m {' '.join(args)} failed:\n{done.stderr[-2000:]}")
 
 
-def render(seed: int, live_dir: Path, counterfactuals: bool = True) -> str:
-    """Generate scene `seed` into live_dir (once) and fill its F8 labels. Returns the scene id."""
-    scene_id = f"s_{seed:06d}"
-    if not (live_dir / "scenes" / f"{scene_id}.json").exists():
+def _rendered(seed: int, live_dir: Path) -> str | None:
+    """The id gen gave scene `seed`: s_XXXXXX, or s_XXXXXXa when the seed became an F10 pair."""
+    for scene_id in (f"s_{seed:06d}", f"s_{seed:06d}a"):
+        if (live_dir / "scenes" / f"{scene_id}.json").exists():
+            return scene_id
+    return None
+
+
+def render(seed: int, live_dir: Path) -> str:
+    """Generate scene `seed` into live_dir (once). gen fills the F8 counterfactuals and, for some seeds,
+    an F9 goal or an F10 pair itself. Returns the scene id."""
+    scene_id = _rendered(seed, live_dir)
+    if scene_id is None:
         _run("gen", "--seed", str(seed), "--n", "1", "--out", str(live_dir), "--workers", "1")
-        if counterfactuals:
-            _run("gen.counterfactuals", "--data", str(live_dir), "--only", scene_id, "--workers", "1")
+        scene_id = _rendered(seed, live_dir)
+    if scene_id is None:
+        raise RuntimeError(f"gen wrote no scene for seed {seed} in {live_dir}")
     return scene_id
 
 
 def live_tasks(live_dir: Path, scene_id: str, seed: int = 0) -> list[dict]:
-    """The scene's tasks, made by B's generators and kept only if they pass B's validity rules."""
-    from tasks.__main__ import generate
+    """The scene's tasks, made by B's generators and kept only if they pass B's validity rules.
+
+    Only this scene (and its F10 after-scene) is read, not every scene ever rendered into live_dir. The
+    output matches `tasks.generate` for this scene: same per-scene RNG, family order and task ids."""
+    from collections import Counter
+    from random import Random
+
+    from tasks.templates import FAMILIES
     from validate.rules import check
 
-    tasks, _ = generate(live_dir, seed)
-    scenes = {scene_id: load_scene(live_dir, scene_id)}
-    return [t for t in tasks if t["scene_id"] == scene_id and not check(t, scenes)]
+    scene = load_scene(live_dir, scene_id)
+    scenes = {scene_id: scene}
+    after = (scene.get("pair") or {}).get("after")
+    if after:   # F10 reads the after-scene, for the question and for its rule check
+        scenes[after] = load_scene(live_dir, after)
+    rng, num, tasks = Random(f"{seed}:{scene_id}"), scene_id[2:8], []
+    for fam in FAMILIES:
+        for i, t in enumerate(FAMILIES[fam](scene, rng, Counter(), {"scenes": scenes}), 1):
+            t["task_id"] = f"t_{num}_{fam}_{i:02d}"
+            tasks.append(t)
+    return [t for t in tasks if not check(t, scenes)]
 
 
 def has_key(alias: str) -> bool:
+    """True if .env has a key for this model. Gemini also counts GEMINI_API_KEY_1..N (its adapter rotates them)."""
     _load_env()
-    return alias == "mock" or bool(os.environ.get(KEY_FOR.get(alias, ""), ""))
+    if alias == "mock":
+        return True
+    name = KEY_FOR.get(alias, "")
+    if name == "GEMINI_API_KEY":   # only the Gemini adapter rotates numbered keys
+        return any(v for k, v in os.environ.items()
+                   if k == name or (k.startswith(name + "_") and k[len(name) + 1:].isdigit()))
+    return bool(name) and bool(os.environ.get(name))
 
 
 def _load_env() -> None:
