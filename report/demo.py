@@ -44,6 +44,11 @@ def cached_results(path: str) -> dict:
     return core.load_results(Path(path))
 
 
+@st.cache_data
+def cached_live_tasks(live_dir: str, scene_id: str, seed: int) -> list[dict]:
+    return core.live_tasks(Path(live_dir), scene_id, seed)   # scene files never change once rendered
+
+
 def task_label(t: dict) -> str:
     return f"{t['family']} · {t['question'][:90]}"
 
@@ -94,15 +99,17 @@ def live(a) -> None:
     left, right = st.columns([1, 2])
     with left:
         seed = st.number_input("Seed", min_value=0, value=1000, step=1)
-        cf = st.checkbox("Compute counterfactuals (F8), ~5 s", value=True)
         if st.button("Render scene", type="primary"):
-            with st.spinner("Generating and settling physics…"):
-                st.session_state.live = core.render(int(seed), a.live_dir, cf)
+            with st.spinner("Generating, settling physics and re-running it for counterfactuals…"):
+                st.session_state.live = core.render(int(seed), a.live_dir)
+                st.session_state.live_seed = int(seed)   # the seed box can change later without a re-render
         scene_id = st.session_state.get("live")
         if not scene_id:
             st.caption("Render a scene to start. It is written to " + str(a.live_dir))
             return
-        tasks = core.live_tasks(a.live_dir, scene_id, int(seed))
+        if int(seed) != st.session_state.live_seed:
+            st.caption(f"Showing seed {st.session_state.live_seed}. Press Render scene for seed {int(seed)}.")
+        tasks = cached_live_tasks(str(a.live_dir), scene_id, st.session_state.live_seed)
         if not tasks:
             st.warning("No valid questions for this scene; try another seed.")
             return
@@ -110,7 +117,8 @@ def live(a) -> None:
         st.markdown(f"> {task['question']}")
         picks = st.multiselect("Models", core.LIVE_MODELS, default=["mock"],
                                format_func=lambda m: m if core.has_key(m) else f"{m} (no key)")
-        st.caption("Real models cost money per call (a few cents at most). mock is free.")
+        st.caption("Gemini calls use the free-tier quota (20 a day per model per key); Claude and GPT calls are billed. "
+                   "mock is free and answers randomly.")
         go = st.button("Ask", disabled=not picks)
     with right:
         scene = load_scene(a.live_dir, scene_id)
