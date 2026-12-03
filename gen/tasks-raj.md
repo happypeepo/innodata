@@ -149,9 +149,10 @@ Tell Dhruv the first three: he reads your files and will be affected.
 
 - [x] **3.5 Add the fields** `bbox_2d`, `centroid_2d`, `pixel_area`, `visible_frac`, `depth_mean_m` to `objects[]`. [AGENTS]
 
-- [ ] **3.6 Hand off.** Commit, add a log line, tell Dhruv. This unblocks F1, F2, F3 and F4 for him. [AGENTS "Needs from A"]
+- [x] **3.6 Hand off.** Commit, add a log line, tell Dhruv. This unblocks F1, F2, F3 and F4 for him. [AGENTS "Needs from A"]
   Context: he applies the 30% visibility rule and the 3 cm depth-margin rule using these values. [AGENTS]
-  - Status: committed, log line added, pushed on `gen/scene-generator` (2026-11-25). **Still to do:** tell Dhruv (Raj).
+  - Status: committed, log line added, pushed on `gen/scene-generator` (2026-11-25). Dhruv picked it up.
+  - Result (2026-12-03): Dhruv's pipeline runs on the real scenes (#15, merged 2026-11-30), and C froze the 920-task set from `python -m gen --seed 0 --n 300` on 2026-12-01.
 
 ---
 
@@ -170,8 +171,9 @@ Tell Dhruv the first three: he reads your files and will be affected.
 
 - [x] **4.3 Add `contacts` and `occludes`** to `scene.json`.
 
-- [ ] **4.4 Hand off.** Commit, add a log line, tell Dhruv. This unblocks F5, F6 and F7. [AGENTS]
-  - Status: committed, log line added, pushed on `gen/scene-generator` (2026-11-25). **Still to do:** tell Dhruv (Raj).
+- [x] **4.4 Hand off.** Commit, add a log line, tell Dhruv. This unblocks F5, F6 and F7. [AGENTS]
+  - Status: committed, log line added, pushed on `gen/scene-generator` (2026-11-25). Dhruv picked it up.
+  - Result (2026-12-03): Dhruv's pipeline runs on the real scenes (#15, merged 2026-11-30), and C froze the 920-task set from `python -m gen --seed 0 --n 300` on 2026-12-01.
 
 ---
 
@@ -232,8 +234,9 @@ Tell Dhruv the first three: he reads your files and will be affected.
 
 ## Phase 7 — Merge
 
-- [ ] **7.1 `make smoke`** must pass before merging. [AGENTS] The `Makefile` doesn't exist yet; check whether someone has added it.
+- [x] **7.1 `make smoke`** must pass before merging. [AGENTS] The `Makefile` doesn't exist yet; check whether someone has added it.
   - Status (2026-11-27): #12 was merged before any `Makefile` existed. The `Makefile` and `make smoke` arrive with C's PR #9, so run it once that lands.
+  - Result (2026-12-03): #9 is merged. `make smoke` passes on `main` @ ed3625e (fixtures → tasks → mock eval → report, 229 tests). `requirements.txt` gains `pybullet` in this PR, since `gen/` needs it.
 - [x] **7.2 Make sure the branch is pushed.** `git push -u origin gen/scene-generator`
   - Result: pushed as `Raj-Shah19` on 2026-11-25.
 - [x] **7.3 Open a PR into `main`.** You may merge your own PR inside `gen/`. Changes to shared files (`requirements.txt`, `Makefile`, `context/`) need one approval. [AGENTS]
@@ -286,5 +289,6 @@ Role A owns and fills `counterfactuals` (F8), `goal` (F9) and `pair` (F10) in `s
     - Realistic time on this laptop: **~17–19 min per 300 seeds (390 scenes)** with F8–F10 included. That is ~15 s CPU per scene: about half rendering (the shadowed main render is ~4.7 s), about a third counterfactual re-settles, the rest settling. Getting under 15 min needs less work per scene, not better scheduling.
     - Decision (2026-11-30): **~17–19 min accepted** as Role A's run time (Decisions table in `context/handoff.md`). No output-changing speed-up applied.
 
-- [ ] **8.4 Regenerate and hand off.** Regenerate the 300 scenes; check that `schema.check` and `gen.check` pass and that B's `python -m tasks --data data/` produces F8/F9/F10 tasks. Commit, add a log line, open a PR.
+- [x] **8.4 Regenerate and hand off.** Regenerate the 300 scenes; check that `schema.check` and `gen.check` pass and that B's `python -m tasks --data data/` produces F8/F9/F10 tasks. Commit, add a log line, open a PR.
+  - Result: merged as #16 (2026-11-30). C regenerated the 300 seeds on `main` and froze 390 scenes / 920 tasks (F1–F8 100 each, F9 64, F10 56) on 2026-12-01. #13's second F8–F10 copy is being removed (#17); its `gen/contact_sheet.py` stays and covers AGENTS' "contact-sheet of 20 scenes".
 
