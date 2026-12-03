@@ -68,3 +68,22 @@ def test_gallery_skipped_without_data(tmp_path):
     (res / "mock.jsonl").write_text((FIXTURES / "results/mock.jsonl").read_text())
     assert analyze.main(["--results", str(res), "--out", str(tmp_path / "out"), "--n-boot", "50"]) == 0
     assert json.loads((tmp_path / "out/summary.json").read_text())["gallery"] == []
+
+
+def _is_ref(px) -> bool:
+    return sum(abs(a - b) for a, b in zip(px, gallery.REF)) < 30
+
+
+def test_f10_marks_the_object_where_it_is_after_the_move(tasks):
+    """F10 is drawn on the after image, so the box must use the after-scene's bbox, not the before one."""
+    t = tasks["t_000004_F10_01"]
+    before = load_scene(FIXTURES, "s_000004a")
+    img = gallery.draw(t, row(t["task_id"], {}), before, FIXTURES)
+    k = img.width / before["width"]
+    after_box = next(o for o in load_scene(FIXTURES, "s_000004b")["objects"] if o["id"] == "o3")["bbox_2d"]
+    before_box = next(o for o in before["objects"] if o["id"] == "o3")["bbox_2d"]
+    def on_top_edge(b):   # any aqua pixel within 2 px of the middle of the box's top edge
+        x, y = round((b[0] + b[2]) / 2 * k), round(b[1] * k)
+        return any(_is_ref(img.getpixel((x, y + dy))) for dy in range(-2, 3))
+    assert on_top_edge(after_box)
+    assert not on_top_edge(before_box)
