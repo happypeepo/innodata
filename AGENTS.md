@@ -174,12 +174,12 @@ Check any data folder against the contracts: `python -m schema.check --data fixt
 - **Done when:** `python -m eval --model <name> --tasks data/tasks.jsonl` resumes safely and writes `results.jsonl`.
 
 ### D — Analysis & Story (`report/`, `docs/`, `README.md`)
-- [ ] `report/analyze.py`: accuracy by model × family, and by model × each difficulty knob (curves). Bootstrap 95% CIs. Image vs. text-only gap.
-- [ ] Failure gallery: images with the model's point/box drawn next to the reference, grouped by failure type (wrong referent, off-object, relation flip, hallucinated count).
-- [ ] `docs/application.md`: robot picking use case, why each error type matters physically, how scoring separates right from wrong.
-- [ ] `docs/limitations.md`: sim-to-real gap, primitive objects, template language, small N, budget limits.
-- [ ] Demo: Streamlit/Gradio page. Pick a seed → render a scene → ask → show each model's answer overlaid with ✓/✗.
-- [ ] Pitch slides / talk track (5 criteria → 5 sections). Keep README current.
+- [x] `report/analyze.py`: accuracy by model × family, and by model × each difficulty knob (curves). Bootstrap 95% CIs. Image vs. text-only gap.
+- [x] Failure gallery: images with the model's point/box drawn next to the reference, grouped by failure type (wrong referent, off-object, relation flip, hallucinated count).
+- [x] `docs/application.md`: robot picking use case, why each error type matters physically, how scoring separates right from wrong.
+- [x] `docs/limitations.md`: sim-to-real gap, primitive objects, template language, small N, budget limits.
+- [x] Demo: Streamlit/Gradio page. Pick a seed → render a scene → ask → show each model's answer overlaid with ✓/✗.
+- [x] Pitch slides / talk track (5 criteria → 5 sections). Keep README current. (Talk track: `docs/pitch.md`; model numbers wait on the real runs, #21.)
 - **Done when:** `python -m report --results data/results/` builds `report/out/` (charts + HTML/MD summary) from fixtures *and* from real data.
 
 ## Working rules
@@ -194,7 +194,7 @@ Check any data folder against the contracts: `python -m schema.check --data fixt
 8. **Async updates:** at the end of each work block, append one line to the log in `context/handoff.md` (done / next / blocked-on). Read it before you start.
 9. **Issues are the to-do list.** Every open task is a GitHub issue labelled with its role (`role:A`…`role:D`) and assigned to its owner; add `blocked` when it waits on someone else and say on what. Shared tasks carry both labels and both assignees.
    - Pick up work from `gh issue list --assignee @me`. New work you find → open an issue first (labelled, assigned), then branch.
-   - Link the PR with `Closes #N` so merging closes it. Don't tick checkboxes in this file any more.
+   - Link the PR with `Closes #N` so merging closes it. Don't use the checkboxes in this file to track work any more; the one exception is ticking your own role's boxes when the role is done (#18, #19).
    - Issues and PRs are public to the team: never paste keys, `.env` contents or personal data in them (rule 5).
 
 ## For coding agents
