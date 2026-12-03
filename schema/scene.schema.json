@@ -84,7 +84,9 @@
         "n_objects": {"type": "integer", "minimum": 1, "maximum": 20},
         "occlusion": {"type": "number", "minimum": 0, "maximum": 1},
         "distractors": {"type": "integer", "minimum": 0},
-        "lighting": {"type": "string"}
+        "lighting": {"type": "string"},
+        "scale": {"type": "number", "exclusiveMinimum": 0},
+        "stacked": {"type": "integer", "minimum": 0}
       }
     }
   },
