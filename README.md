@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo-dark.png">
+  <img src="docs/assets/logo.png" alt="RoboSpatial-Synth" width="480">
+</picture>
+
 # innodata — RoboSpatial-Synth
 
 > **RoboSpatial-Synth:** procedurally rendered tabletop manipulation scenes with spatial questions (pointing, counting under occlusion, 3D relations, support, graspability, clearing order, counterfactuals, placement success, before/after change) whose answers come from simulator state. Used to evaluate Gemini Robotics-ER 2 against general frontier VLMs.
