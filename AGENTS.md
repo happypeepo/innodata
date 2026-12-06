@@ -144,14 +144,15 @@ Every role can start at hour 0. Only one sync point: **B commits `schema/` + `fi
 Check any data folder against the contracts: `python -m schema.check --data fixtures/` (or `--data data/`). `fixtures/` uses the same layout as `data/`: `scenes/`, `images/`, `seg/`, `depth/`, `tasks.jsonl`, `results/<model>.jsonl`.
 
 ### A — Scene Generator (`gen/`)
-- [ ] `gen/scene.py`: PyBullet table + random objects, drop and settle physics, render RGB/depth/seg at the chosen camera.
-- [ ] Compute per object: bbox, centroid, pixel area, `visible_frac` (render each object alone vs. in the full scene), mean depth.
-- [ ] Contact graph from `getContactPoints` after settling. Occlusion pairs from the seg comparison.
-- [ ] Counterfactuals: for each supporting object, reload, delete it, step the sim, record what moved > 2 cm.
-- [ ] F9 goal scenes (scripted placement that succeeds or fails) and F10 paired renders (move 1 object, re-render with the same camera).
-- [ ] Difficulty knobs as CLI flags. `python -m gen --seed 0 --n 300 --out data/`.
-- [ ] Self-check: the seg ids in the PNG match `objects[].seg_id`. Visual contact-sheet of 20 scenes for eyeballing.
+- [x] `gen/scene.py`: PyBullet table + random objects, drop and settle physics, render RGB/depth/seg at the chosen camera.
+- [x] Compute per object: bbox, centroid, pixel area, `visible_frac` (render each object alone vs. in the full scene), mean depth.
+- [x] Contact graph from `getContactPoints` after settling. Occlusion pairs from the seg comparison.
+- [x] Counterfactuals: for each supporting object, reload, delete it, step the sim, record what moved > 2 cm.
+- [x] F9 goal scenes (scripted placement that succeeds or fails) and F10 paired renders (move 1 object, re-render with the same camera).
+- [x] Difficulty knobs as CLI flags. `python -m gen --seed 0 --n 300 --out data/`.
+- [x] Self-check: the seg ids in the PNG match `objects[].seg_id`. Visual contact-sheet of 20 scenes for eyeballing.
 - **Done when:** 300+ scenes are generated deterministically from a seed in under ~15 min on a laptop.
+  - Status (2026-12-03): done. 300 seeds give 390 deterministic scenes (F8–F10 included) in ~17–19 min on a MacBook with 8 workers, over the ~15 min target. That time is accepted in the 2026-11-30 Decisions row of `context/handoff.md`.
 
 ### B — Tasks & Validation (`tasks/`, `validate/`, `schema/`, `fixtures/`)
 - [x] **Hour 0:** `schema/*.json` (JSON Schema for the 3 contracts) + `fixtures/`.
