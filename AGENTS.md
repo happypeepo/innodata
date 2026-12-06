@@ -153,15 +153,16 @@ Check any data folder against the contracts: `python -m schema.check --data fixt
 - **Done when:** 300+ scenes are generated deterministically from a seed in under ~15 min on a laptop.
 
 ### B — Tasks & Validation (`tasks/`, `validate/`, `schema/`, `fixtures/`)
-- [ ] **Hour 0:** `schema/*.json` (JSON Schema for the 3 contracts) + `fixtures/`.
-- [ ] `tasks/templates.py`: a generator per family F1–F10 that reads `scene.json` and emits tasks. Varied phrasings (≥3 templates per family).
-- [ ] Referring-expression builder (colour / shape / size / relative position) with a uniqueness check.
-- [ ] `validate/checkers.py`: `point_in_mask`, `point_in_any_mask`, `bbox_iou`, `exact`, `topo_order_valid`, `set_f1`.
-- [ ] `validate/independent.py`: **re-derives answers from the raw seg/depth arrays without reading A's `contacts`/`relations`** and flags any disagreement. This is our "verified independently" evidence.
-- [ ] Human spot-check: a tiny script that shows 50 random tasks with the image and reference overlaid and records agree/disagree → reference error rate. Results are committed as `validate/evidence/human_check_seed<N>.jsonl` (`data/` is gitignored).
-- [ ] Unit tests in `validate/tests/` (pytest), run with `make test`.
-- [ ] Balance: cap tasks per family, balance yes/no and choice answers so a majority baseline gets ≈ chance.
+- [x] **Hour 0:** `schema/*.json` (JSON Schema for the 3 contracts) + `fixtures/`.
+- [x] `tasks/templates.py`: a generator per family F1–F10 that reads `scene.json` and emits tasks. Varied phrasings (≥3 templates per family).
+- [x] Referring-expression builder (colour / shape / size / relative position) with a uniqueness check.
+- [x] `validate/checkers.py`: `point_in_mask`, `point_in_any_mask`, `bbox_iou`, `exact`, `topo_order_valid`, `set_f1`.
+- [x] `validate/independent.py`: **re-derives answers from the raw seg/depth arrays without reading A's `contacts`/`relations`** and flags any disagreement. This is our "verified independently" evidence.
+- [x] Human spot-check: a tiny script that shows 50 random tasks with the image and reference overlaid and records agree/disagree → reference error rate. Results are committed as `validate/evidence/human_check_seed<N>.jsonl` (`data/` is gitignored).
+- [x] Unit tests in `validate/tests/` (pytest), run with `make test`.
+- [x] Balance: cap tasks per family, balance yes/no and choice answers so a majority baseline gets ≈ chance.
 - **Done when:** `python -m tasks --data data/` gives ~1,000 validated tasks plus `data/validation_report.json` (rejection counts by reason, independent-check agreement %, human-check agreement %).
+  Status 2026-12-01: 920 tasks on the frozen set (F1–F8 100 each, F9 64, F10 56). F9 and F10 are limited by how many goal and pair scenes 300 seeds give (99 and 90), after balancing. The report has all three: 0 rule failures, independent check 100% on 715 checkable tasks, human check 49/49.
 
 ### C — Eval Harness (`eval/`)
 - [ ] `eval/models/`: one adapter per model with the same interface `ask(images, prompt) -> raw_text`. Add `mock` first (returns random valid answers) so nothing waits on keys.
