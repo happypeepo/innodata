@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo-dark.png">
+  <img src="docs/assets/logo.png" alt="RoboSpatial-Synth" width="480">
+</picture>
+
 # innodata — RoboSpatial-Synth
 
 > **RoboSpatial-Synth:** procedurally rendered tabletop manipulation scenes with spatial questions (pointing, counting under occlusion, 3D relations, support, graspability, clearing order, counterfactuals, placement success, before/after change) whose answers come from simulator state. Used to evaluate Gemini Robotics-ER 2 against general frontier VLMs.
@@ -10,8 +15,8 @@ A robot arm looking at a cluttered table has to answer "which thing, where, and 
 
 1. **Generates** cluttered tabletop scenes in PyBullet (`gen/`). Physics settles every object, so we know each one's mask, depth, 3D pose, what it rests on and what hides it.
 2. **Asks questions** in 10 task families (F1–F10) built from that scene data (`tasks/`), and rejects any question that is ambiguous, hidden or guessable (`validate/rules.py`).
-3. **Takes reference answers from the simulator, never from a model.** Counterfactual (F8) and placement (F9) answers come from re-running the physics. Answers are re-derived independently from the raw seg/depth arrays (`validate/independent.py`), and a human spot-checks 50 of them (`validate/spotcheck.py`).
-4. **Evaluates** ER 2, a Gemini generalist, Claude and GPT on the same prompts, with and without the image (`eval/`), and scores every answer with a deterministic geometric check: point in mask, box IoU ≥ 0.5, exact match, valid order, set F1 (`validate/checkers.py`).
+3. **Takes reference answers from the simulator, never from a model.** Counterfactual (F8) and placement (F9) answers come from re-running the physics. Answers are re-derived independently from the raw seg/depth arrays (`validate/independent.py`), and a human spot-checks 49 of them (`validate/spotcheck.py`).
+4. **Evaluates** ER 2 against a general model (Gemini 3 Flash so far; Claude, GPT and Gemini Pro once we have keys) on the same prompts, with and without the image (`eval/`), and scores every answer with a deterministic geometric check: point in mask, box IoU ≥ 0.5, exact match, valid order, set F1 (`validate/checkers.py`).
 5. **Reports** accuracy by model × family and × difficulty knob with 95% bootstrap CIs, the image-vs-text-only gap, run-to-run spread, cost, and a failure gallery (`report/`).
 
 | # | Family | Example | Checked by |
@@ -57,10 +62,9 @@ This checks the fixtures against the contracts, makes tasks, runs the `mock` mod
 Same seed, same dataset (AGENTS.md rule 3). Generated data goes to `data/`, which is gitignored.
 
 ```bash
-# 1. Scenes: 300 scenes, ~10 min on a laptop
+# 1. Scenes: 300 seeds -> 390 scenes, ~12-19 min on a laptop. gen also re-runs the physics for F8
+#    counterfactuals and turns some seeds into F9 goal scenes or F10 before/after pairs (s_XXXXXXa/b).
 python -m gen --seed 0 --n 300 --out data/
-python -m gen.counterfactuals --data data/          # F8 labels: re-simulate with each supporter removed
-python -m gen.pairs --data data/ --seed 0           # F10 after-scenes (<id>b) and F9 goal scenes (<id>g)
 python -m gen.contact_sheet --data data/            # 20-scene contact sheet for eyeballing
 
 # 2. Tasks + validation evidence -> data/tasks.jsonl, data/validation_report.json
@@ -68,15 +72,17 @@ python -m tasks --data data/ --seed 0
 python -m validate.spotcheck --data data/ --tasks data/tasks.jsonl --seed 0 --reviewer <you>
 
 # 3. Eval -> data/results/<model>.jsonl (cached, so a rerun only asks what's missing)
+python -m eval.subset --tasks data/tasks.jsonl --n 100 --seed 0 --out data/subset_100.txt   # stratified by family
 python -m eval --model er2 --data data/ --tasks data/tasks.jsonl --dry-run          # call count + cost estimate
 python -m eval --model er2 --data data/ --tasks data/tasks.jsonl --condition image --condition text_only --budget-usd 25
-python -m eval --model claude --data data/ --tasks data/tasks.jsonl --runs 3 --subset data/subset_100.txt   # repeat runs; the subset file is C's Phase 3 (not written yet)
+python -m eval --model gemini-flash --data data/ --tasks data/tasks.jsonl --runs 3 --subset data/subset_100.txt   # repeat runs
+python -m eval --model er2 --data data/ --tasks data/tasks.jsonl --offline          # rebuild results from the cache, no API calls
 
 # 4. Report -> report/out/index.html, summary.md, CSVs, gallery/
 python -m report --results data/results/
 ```
 
-Model aliases: `mock`, `er2` (`gemini-robotics-er-2-preview`), `gemini-pro`, `claude`, `gpt`. `--model-id` overrides the default ID. The API budget is $100; stop and post in the handoff at $70.
+Model aliases: `mock`, `er2` (`gemini-robotics-er-2-preview`), `gemini-flash` (`gemini-3-flash-preview`), `gemini-pro`, `claude`, `gpt`. `--model-id` overrides the default ID. Our runs so far use free-tier Gemini keys (20 calls a day per model per key; the harness rotates `GEMINI_API_KEY_1..N`), so actual spend is $0 and the `cost_usd` in results is a list-price estimate. With paid keys, `--budget-usd` caps spend.
 
 ## Demo
 
@@ -87,7 +93,7 @@ streamlit run report/demo.py -- --data data/                                   #
 ```
 
 - **Benchmark answers:** pick a scene and a question, and see every model's stored answer drawn on the image (aqua = reference, orange = the model's point or box) with ✓/✗ and the failure type. Switch to `text_only` to see the same question answered without the image.
-- **New scene (live):** pick a seed, render a fresh scene (physics + counterfactuals, ~10 s), pick one of its validated questions and ask `mock` or any model with a key in `.env`. Real models cost money per call. Needs `gen/`, `tasks/` and `eval/` on the checkout.
+- **New scene (live):** pick a seed, render a fresh scene (physics, counterfactuals and, for some seeds, an F9 goal or F10 pair; ~10 s), pick one of its validated questions and ask `mock` or any model with a key in `.env` (Gemini calls use the free-tier quota; Claude and GPT calls are billed). Needs `gen/`, `tasks/` and `eval/` on the checkout.
 
 ## Outputs
 
@@ -98,14 +104,27 @@ streamlit run report/demo.py -- --data data/                                   #
 | `data/results/<model>.jsonl`, `<model>.meta.json` | `eval` | contract 4, one row per task × condition × run; run config and tasks file hash |
 | `report/out/` | `report` | `index.html` (charts + failure gallery), `summary.md`, `summary.json`, CSVs |
 
+## Validation evidence
+
+From the frozen task set (`gen --seed 0 --n 300`, `tasks --seed 0`: 390 scenes, 920 tasks; F1–F8 100 each, F9 64, F10 56). Reproduce with the Full run commands above; the numbers are in `data/validation_report.json`.
+
+| Check | Result |
+|---|---|
+| Validity rules (`validate/rules.py`): one matching object, target ≥ 30% visible, F4 depth gap ≥ 3 cm, labels agree with simulator state | 0 of 920 kept tasks fail |
+| Independent re-derivation (`validate/independent.py`): answers recomputed from the raw seg/depth arrays, without the generator's contact graph | 100% agreement on the 715 tasks it can check. The other 205: 164 F8/F9 tasks come from physics reruns, and 41 F5–F7 tasks (36 of them F6) can't be decided from the pixels alone. |
+| Human spot-check (`validate/spotcheck.py`, 5 per family, 4 for F6) | 49/49 agree, reference error rate 0% (`validate/evidence/human_check_seed0.jsonl`) |
+| Blind baselines (always give the most common answer) | near chance in every family with one right answer: F4 0.50 (chance 0.50), F5 0.26 (0.255), F8 0.24 (0.265, exact match), F9 0.50 (0.50), F10 0.27 (0.26); F3's most common count covers 11% of tasks. Pointing, boxes and orders (F1, F2, F6, F7) have no single answer to guess. |
+
+A 49-task spot-check can only bound the reference error roughly (0/49 is consistent with a true rate up to about 6%).
+
 ## Judging criteria → where we address it
 
 | Weight | Criterion | Where we address it |
 |---|---|---|
 | 25% | Working implementation & repeatability | `make smoke` runs fixtures → tasks → mock eval → report → tests. Every stage takes `--seed`; same seed gives byte-identical scenes and tasks. Eval caches every answer and records the tasks file hash. |
-| 25% | Validity & validation evidence | References from simulator state, never a model. F8/F9 from physics reruns. Validity rules (uniqueness, ≥ 30% visible, 3 cm margin), independent re-derivation from seg/depth, human spot-check, all in `validation_report.json`. |
+| 25% | Validity & validation evidence | References from simulator state, never a model; F8/F9 from physics reruns. On the frozen set (920 tasks): 0 validity-rule failures (uniqueness, ≥ 30% visible, 3 cm margin); independent re-derivation from raw seg/depth agrees on 100% of the 715 tasks it can check (F8/F9 need physics; 41 F5–F7 tasks can't be decided from pixels); human spot-check 49/49 agree (reference error 0%); blind baselines near chance. All in `validation_report.json` and `validate/evidence/`. See [Validation evidence](#validation-evidence). |
 | 20% | Meaningful variation | 10 families from pointing to counterfactuals. Difficulty knobs (objects, occlusion, distractors, camera, lighting, scale, stacking) recorded on every task and sliced in the report. |
-| 15% | Original approach & engineering judgement | Deterministic checkers instead of an LLM judge, text-only baseline, budget cap and dry-run, [`docs/limitations.md`](docs/limitations.md). |
+| 15% | Original approach & engineering judgement | Deterministic checkers instead of an LLM judge, text-only baseline, budget cap and dry-run, free-tier key rotation with an answer cache, [`docs/limitations.md`](docs/limitations.md). |
 | 15% | Practical impact & communication | [`docs/application.md`](docs/application.md): what each error costs a robot. Report with failure gallery; Streamlit demo (`report/demo.py`). |
 
 ## Repo layout
@@ -124,7 +143,7 @@ context/    # handoff notes and decisions
 
 ## Status
 
-Every piece above exists, but not all of it is on `main` yet. Open PRs: B's tasks/validation stack, C's eval harness (which adds the `Makefile`), A's generator, and D's report and docs. Until they merge, the stages that aren't on `main` are skipped by `make smoke`. The live state is in the log in [`context/handoff.md`](context/handoff.md).
+Everything above is on `main` and `make smoke` is green. The task set is frozen at 920 tasks. Model runs are in progress: ER 2 and Gemini 3 Flash on the free tier (20 calls a day per model per key), the 100-task subset first; Claude, GPT and Gemini Pro wait on keys. Open work is tracked as GitHub issues; the log is in [`context/handoff.md`](context/handoff.md).
 
 ## Team
 
