@@ -384,6 +384,8 @@
     "n_objects": 8,
     "occlusion": 1.0,
     "distractors": 3,
-    "lighting": "normal"
+    "lighting": "normal",
+    "scale": 1.0,
+    "stacked": 0
   }
 }
