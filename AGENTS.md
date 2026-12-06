@@ -86,6 +86,7 @@ Shared (edit by PR, tag the owner): `Makefile`, `requirements.txt`, `context/`.
 - `seg_path` is a PNG where pixel value = `seg_id`. Masks derive from it, so there's no per-object mask file.
 - `counterfactuals` is filled only for objects that support something (cost control).
 - `pair` is set for F10 scenes: `{"before": "s_000123a", "after": "s_000123b", "moved": ["o3"]}`.
+- `difficulty` may also carry two optional knobs from `python -m gen`, which B copies onto tasks: `scale` (the per-scene size multiplier, `--scale-range`, 1.0 by default) and `stacked` (how many objects rest on another object, measured after settling).
 - F9 scenes add `"goal": {"object": "o2", "relation": "on", "target": "o7", "success": true}`.
 
 ### 2. `tasks.jsonl` (B → C), one task per line, in `data/tasks.jsonl`
@@ -154,15 +155,16 @@ Check any data folder against the contracts: `python -m schema.check --data fixt
   - Status (2026-12-03): done. 300 seeds give 390 deterministic scenes (F8–F10 included) in ~17–19 min on a MacBook with 8 workers, over the ~15 min target. That time is accepted in the 2026-11-30 Decisions row of `context/handoff.md`.
 
 ### B — Tasks & Validation (`tasks/`, `validate/`, `schema/`, `fixtures/`)
-- [ ] **Hour 0:** `schema/*.json` (JSON Schema for the 3 contracts) + `fixtures/`.
-- [ ] `tasks/templates.py`: a generator per family F1–F10 that reads `scene.json` and emits tasks. Varied phrasings (≥3 templates per family).
-- [ ] Referring-expression builder (colour / shape / size / relative position) with a uniqueness check.
-- [ ] `validate/checkers.py`: `point_in_mask`, `point_in_any_mask`, `bbox_iou`, `exact`, `topo_order_valid`, `set_f1`.
-- [ ] `validate/independent.py`: **re-derives answers from the raw seg/depth arrays without reading A's `contacts`/`relations`** and flags any disagreement. This is our "verified independently" evidence.
-- [ ] Human spot-check: a tiny script that shows 50 random tasks with the image and reference overlaid and records agree/disagree → reference error rate. Results are committed as `validate/evidence/human_check_seed<N>.jsonl` (`data/` is gitignored).
-- [ ] Unit tests in `validate/tests/` (pytest), run with `make test`.
-- [ ] Balance: cap tasks per family, balance yes/no and choice answers so a majority baseline gets ≈ chance.
+- [x] **Hour 0:** `schema/*.json` (JSON Schema for the 3 contracts) + `fixtures/`.
+- [x] `tasks/templates.py`: a generator per family F1–F10 that reads `scene.json` and emits tasks. Varied phrasings (≥3 templates per family).
+- [x] Referring-expression builder (colour / shape / size / relative position) with a uniqueness check.
+- [x] `validate/checkers.py`: `point_in_mask`, `point_in_any_mask`, `bbox_iou`, `exact`, `topo_order_valid`, `set_f1`.
+- [x] `validate/independent.py`: **re-derives answers from the raw seg/depth arrays without reading A's `contacts`/`relations`** and flags any disagreement. This is our "verified independently" evidence.
+- [x] Human spot-check: a tiny script that shows 50 random tasks with the image and reference overlaid and records agree/disagree → reference error rate. Results are committed as `validate/evidence/human_check_seed<N>.jsonl` (`data/` is gitignored).
+- [x] Unit tests in `validate/tests/` (pytest), run with `make test`.
+- [x] Balance: cap tasks per family, balance yes/no and choice answers so a majority baseline gets ≈ chance.
 - **Done when:** `python -m tasks --data data/` gives ~1,000 validated tasks plus `data/validation_report.json` (rejection counts by reason, independent-check agreement %, human-check agreement %).
+  Status 2026-12-01: 920 tasks on the frozen set (F1–F8 100 each, F9 64, F10 56). F9 and F10 are limited by how many goal and pair scenes 300 seeds give (99 and 90), after balancing. The report has all three: 0 rule failures, independent check 100% on 715 checkable tasks, human check 49/49.
 
 ### C — Eval Harness (`eval/`)
 - [ ] `eval/models/`: one adapter per model with the same interface `ask(images, prompt) -> raw_text`. Add `mock` first (returns random valid answers) so nothing waits on keys.

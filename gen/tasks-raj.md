@@ -241,7 +241,8 @@ Tell Dhruv the first three: he reads your files and will be affected.
   - Result: pushed as `Raj-Shah19` on 2026-11-25.
 - [x] **7.3 Open a PR into `main`.** You may merge your own PR inside `gen/`. Changes to shared files (`requirements.txt`, `Makefile`, `context/`) need one approval. [AGENTS]
   - Result: merged as #12 (merge commit fd58561).
-- [ ] **7.4 Format changes**, if you needed any: one PR that edits `schema/`, `fixtures/` and `AGENTS.md` together. Tag all owners, add only new optional fields, and log it in the Decisions table. [AGENTS]
+- [x] **7.4 Format changes**, if you needed any: one PR that edits `schema/`, `fixtures/` and `AGENTS.md` together. Tag all owners, add only new optional fields, and log it in the Decisions table. [AGENTS]
+  - Result (2026-12-03): `difficulty.scale` and `difficulty.stacked` were the only additions. They are now optional fields in both schemas, the `AGENTS.md` contract and the fixtures (Decisions row 2026-12-03). `counterfactuals`, `pair` and `goal` were already in the contract.
 
 ---
 
