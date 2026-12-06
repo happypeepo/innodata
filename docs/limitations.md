@@ -31,6 +31,10 @@ What this benchmark does not show, and why a reader should be careful with the n
   vague ("the thing next to the cup"), wrong ("the red one" when there are two), or multi-step.
 - Every referring expression matches exactly one object by construction. Ambiguity handling,
   asking for clarification, or refusing is not tested.
+- In 4 of 64 F9 questions the object is described relative to its own placement target ("the red
+  sphere left of the purple cylinder ... on the purple cylinder"), which hints the answer is "no".
+  Fixing it changes the frozen set, so it waits until after submission (#38). We make no claim from
+  F9 text-only accuracy.
 - All models get the same prompt and answer format (normalised `[y, x]` points, the ER-native
   format). That is fair to ER 2 by design. General models were not prompt-tuned, so a model-specific
   prompt might raise their scores.
