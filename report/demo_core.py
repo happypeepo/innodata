@@ -8,10 +8,13 @@ Two ways in:
 """
 from __future__ import annotations
 
+import datetime as dt
+import hmac
 import json
 import os
 import subprocess
 import sys
+import threading
 from pathlib import Path
 
 from report.analyze import read_jsonl
@@ -153,3 +156,110 @@ def ask(alias: str, task: dict, data: Path, condition: str = "image") -> dict:
 
 def dump(row: dict) -> str:
     return json.dumps({k: row[k] for k in ("raw_response", "parsed", "score") if k in row}, indent=1)
+
+
+# ---------------------------------------------------------------- public deployment (Streamlit Community Cloud)
+
+PRERENDER_SEEDS = (1000, 1011, 1006)   # timed 2026-12-03: ~5 s, ~5 s, ~9 s (F10 pair)
+render_lock = threading.Lock()          # one pybullet render at a time; the free container has little CPU
+
+
+def env_int(name: str, default: int) -> int:
+    try:
+        return int(os.environ.get(name, ""))
+    except ValueError:
+        return default
+
+
+def should_fetch(root: Path = Path(__file__).resolve().parents[1]) -> bool:
+    """Download the frozen bundle on Community Cloud (repo under /mount/src) or when DEMO_FETCH=1."""
+    return os.environ.get("DEMO_FETCH") == "1" or str(root).startswith("/mount/src/")
+
+
+def bootstrap(data: Path) -> str:
+    """Make sure data/ holds the frozen set (release asset) and the latest results (eval-results branch)."""
+    from eval import fetch
+
+    msg = fetch.fetch(data)
+    try:
+        msg += f"; {fetch.fetch_results(data / 'results')} result files"
+    except Exception as e:   # no eval-results branch yet, or GitHub down: browse still works without answers
+        msg += f"; results not fetched ({type(e).__name__})"
+    return msg
+
+
+def passcode_ok(entered: str) -> bool:
+    """Real-model calls need DEMO_PASSCODE. Unset = locked for everyone (safe default for a public app)."""
+    want = os.environ.get("DEMO_PASSCODE", "")
+    return bool(want) and hmac.compare_digest(entered.encode(), want.encode())
+
+
+def render_now(seed: int, live_dir: Path, wait: bool = False) -> str | None:
+    """render() behind the lock. Already-rendered seeds return at once; None = another render is running."""
+    scene_id = _rendered(seed, live_dir)
+    if scene_id or not render_lock.acquire(blocking=wait):
+        return scene_id
+    try:
+        return render(seed, live_dir)
+    finally:
+        render_lock.release()
+
+
+class Limits:
+    """Live-call budget shared by every visitor of this app process.
+
+    shortcut: kept in memory, so a container restart resets the day's count; the provider's free-tier
+    quota is the hard limit behind it. Move to a file/DB if the app ever runs on paid keys."""
+
+    def __init__(self, per_session: int = 10, per_day: int = 40, today=None):
+        self.per_session, self.per_day = per_session, per_day
+        self.today = today or (lambda: dt.datetime.now(dt.timezone.utc).date())
+        self.lock, self.day, self.used = threading.Lock(), None, 0
+        self.memo: dict[tuple, dict] = {}       # (task_id, alias) -> row: asking again costs nothing
+        self.quota_out: dict[str, object] = {}  # alias -> day the provider said its daily quota was gone
+
+    def take(self, state) -> str | None:
+        """Count one call against this session (state = st.session_state) and the day. -> refusal or None."""
+        with self.lock:
+            if self.day != self.today():
+                self.day, self.used = self.today(), 0
+            if state.get("live_calls", 0) >= self.per_session:
+                return f"This session has used its {self.per_session} live calls."
+            if self.used >= self.per_day:
+                return f"The demo's {self.per_day} live calls for today are used up."
+            self.used += 1
+            state["live_calls"] = state.get("live_calls", 0) + 1
+            return None
+
+    def refund(self, state) -> None:
+        with self.lock:
+            self.used = max(0, self.used - 1)
+            state["live_calls"] = max(0, state.get("live_calls", 0) - 1)
+
+
+def ask_live(alias: str, task: dict, data: Path, limits: Limits, state) -> tuple[dict | None, str | None]:
+    """ask() with the public-app guards: repeats come from memory, real models count against the caps,
+    and a 429 becomes a message (plus no more calls to that model today if it was the daily quota)."""
+    from eval.__main__ import _code, out_of_daily_quota
+
+    key = (task["task_id"], alias)
+    if alias == "mock":
+        return ask(alias, task, data), None
+    if key in limits.memo:
+        return limits.memo[key], "asked earlier; showing that answer (no new call)"
+    if limits.quota_out.get(alias) == limits.today():
+        return None, f"{alias}: today's free-tier quota is used up. Try tomorrow, or see the Benchmark answers tab."
+    if refusal := limits.take(state):
+        return None, refusal + " The Benchmark answers tab has every stored answer."
+    try:
+        row = ask(alias, task, data)
+    except Exception as e:   # noqa: BLE001 - provider SDKs raise their own types
+        limits.refund(state)
+        if out_of_daily_quota(e):
+            limits.quota_out[alias] = limits.today()
+            return None, f"{alias}: today's free-tier quota is used up. Try tomorrow, or see the Benchmark answers tab."
+        if _code(e) == 429:
+            return None, f"{alias}: rate-limited, try again in a minute."
+        return None, f"{alias}: {type(e).__name__}: {str(e)[:200]}"
+    limits.memo[key] = row
+    return row, None
