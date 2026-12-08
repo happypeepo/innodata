@@ -1,0 +1,100 @@
+# Daily eval runner: frozen bundle -> ER 2 + Flash on the 100-task subset -> eval-results branch.
+# The cache makes every run resume where the last one stopped, so free-tier quota (20 calls/day/key/model)
+# chips away at the subset day by day. Exit 75 from `python -m eval` = only daily quota ran out (green).
+name: eval-daily
+
+on:
+  workflow_dispatch:
+    inputs:
+      models:
+        description: "space-separated model aliases"
+        default: "er2 gemini-flash"
+  # Enable after the first manual run looks right. 08:10 UTC is just after the Gemini reset (00:00 PT).
+  # schedule:
+  #   - cron: "10 8 * * *"
+
+concurrency:
+  group: eval-daily
+  cancel-in-progress: false
+
+permissions:
+  contents: write  # push to eval-results only; nothing here touches main
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      MODELS: ${{ inputs.models || 'er2 gemini-flash' }}
+      # Unset secrets arrive as "", which the Gemini adapter skips.
+      GEMINI_API_KEY_1: ${{ secrets.GEMINI_API_KEY_1 }}
+      GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
+      GEMINI_API_KEY_3: ${{ secrets.GEMINI_API_KEY_3 }}
+      GEMINI_API_KEY_4: ${{ secrets.GEMINI_API_KEY_4 }}
+      GEMINI_API_KEY_5: ${{ secrets.GEMINI_API_KEY_5 }}
+      GEMINI_API_KEY_6: ${{ secrets.GEMINI_API_KEY_6 }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install eval dependencies (no pybullet; eval never renders)
+        run: pip install numpy pillow jsonschema python-dotenv google-genai
+
+      - name: Fetch the frozen dataset (release data-v1, sha-checked)
+        run: python -m eval.fetch --data data
+
+      - name: Restore results + cache from eval-results
+        run: |
+          if ! git fetch --depth 1 origin eval-results; then
+            echo "::error::branch eval-results does not exist yet; seed it first (docs/deploy.md)"; exit 1
+          fi
+          git worktree add results-branch FETCH_HEAD
+          mkdir -p data/results && cp -a results-branch/results/. data/results/
+
+      - name: Run eval
+        id: run
+        run: |
+          status=0
+          for m in $MODELS; do
+            set +e
+            python -m eval --model "$m" --data data --tasks data/tasks.jsonl --subset data/subset_100.txt \
+              --condition image --condition text_only --out data/results --workers 2
+            rc=$?
+            set -e
+            echo "$m exit $rc"
+            if [ "$rc" -ne 0 ] && [ "$rc" -ne 75 ]; then status=1; fi
+          done
+          echo "status=$status" >> "$GITHUB_OUTPUT"
+
+      - name: Summary
+        if: always()
+        run: |
+          python - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json, pathlib
+          print("| model | rows | asked | errors | pending (quota) | parse failures |\n|---|---|---|---|---|---|")
+          for p in sorted(pathlib.Path("data/results").glob("*.meta.json")):
+              m = json.loads(p.read_text()); li = m.get("last_invocation", {})
+              print(f"| {m['model']} | {m['rows']} | {li.get('asked')} | {li.get('errors')} | {li.get('pending_quota', '-')} | {m['parse_failures']} |")
+          PY
+
+      - name: Publish to eval-results (also after errors, so answers already paid for are kept)
+        if: always() && steps.run.outcome != 'skipped'
+        run: |
+          rm -rf results-branch/results && cp -a data/results results-branch/results
+          cd results-branch
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A results
+          if git diff --cached --quiet; then echo "no new answers"; exit 0; fi
+          git commit -q -m "eval: run ${{ github.run_id }} ($(date -u +%F))"
+          git push origin HEAD:eval-results
+
+      - name: Fail on real errors
+        if: steps.run.outputs.status == '1'
+        run: |
+          echo "::error::a model run failed with a non-quota error; see the Run eval log"
+          exit 1
