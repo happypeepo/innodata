@@ -38,13 +38,15 @@ Don't regenerate the set to reproduce it:
 
 The workflow refuses to run until this branch exists, so the first push is a deliberate step.
 
+Use a throwaway worktree so your checkout and its untracked files (`data/`, `dist/`) stay untouched:
+
 ```bash
-git switch --orphan eval-results
-git rm -rq --cached . 2>/dev/null; git clean -fdq -e data -e .venv -e .env
-mkdir results && cp -a data/results/. results/
+git worktree add --detach ../eval-results-seed
+cd ../eval-results-seed && git switch --orphan eval-results
+mkdir results && cp -a ../innodata/data/results/. results/
 git add results && git commit -m "eval-results: seed from local cache"
 git push -u origin eval-results
-git switch main
+cd ../innodata && git worktree remove ../eval-results-seed
 ```
 
 The branch holds only `results/`:
