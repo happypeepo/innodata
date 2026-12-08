@@ -155,3 +155,44 @@ def test_offline_rebuilds_from_cache_without_calling(tmp_path, monkeypatch):
     monkeypatch.setattr(h, "get_model", lambda *a, **k: (_ for _ in ()).throw(AssertionError("called")))
     assert h.main(args + ["--offline"]) == 0
     assert (tmp_path / "mock.jsonl").read_text() == before  # same rows, no adapter built
+
+
+class DailyQuota(Exception):
+    code = 429  # what google.genai's ClientError carries
+
+    def __init__(self):
+        super().__init__("429 RESOURCE_EXHAUSTED GenerateRequestsPerDayPerProjectPerModel-FreeTier")
+
+
+def test_daily_quota_stops_asking_and_exits_75_without_error_rows(tmp_path, counting, monkeypatch):
+    n = len(load_tasks(TASKS))
+    allowed = [2]
+
+    def ask(self, system, parts, *, task, condition, run):
+        type(self).calls += 1
+        if type(self).calls > allowed[0]:
+            raise DailyQuota()  # not retried: no back-off sleep, the test would hang otherwise
+        return Reply(text="{}", tokens_in=1, tokens_out=1)
+
+    monkeypatch.setattr(Counting, "ask", ask)
+    assert run(tmp_path, "--workers", "1", model="counting") == 75
+    assert counting.calls == 3                                        # one quota hit, then nothing more is asked
+    out = rows(tmp_path, "counting")
+    assert len(out) == 2 and all(r["error"] is None for r in out)     # pending calls get no score-0 row
+    meta = json.loads((tmp_path / "counting.meta.json").read_text())
+    assert meta["last_invocation"]["pending_quota"] == n - 2
+    allowed[0] = 10 ** 6
+    assert run(tmp_path, "--workers", "1", model="counting") == 0     # next day: only the pending ones
+    assert counting.calls == 3 + n - 2 and len(rows(tmp_path, "counting")) == n
+
+
+def test_real_errors_still_exit_1_alongside_quota(tmp_path, counting, monkeypatch):
+    first = load_tasks(TASKS)[0]["task_id"]
+
+    def ask(self, system, parts, *, task, condition, run):
+        if task["task_id"] == first:
+            raise ValueError("bad request")
+        raise DailyQuota()
+
+    monkeypatch.setattr(Counting, "ask", ask)
+    assert run(tmp_path, "--workers", "1", model="counting") == 1
