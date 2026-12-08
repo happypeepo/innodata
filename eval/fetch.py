@@ -2,6 +2,7 @@
 
     python -m eval.fetch                      # release asset -> data/ (skips if data/ already matches)
     python -m eval.fetch --url file:///tmp/x.tar.gz --sha256 <hex> --data /tmp/d
+    python -m eval.fetch --results            # also: latest results + cache from the eval-results branch
 
 Stdlib only, so the Streamlit app and the Actions runner can call it before anything else is installed.
 Every file is checked against BUNDLE_MANIFEST.json; a bad archive leaves data/ untouched.
@@ -24,7 +25,8 @@ from eval.bundle import FROZEN_PREFIX, MANIFEST, sha256
 TAG = "data-v1"
 ASSET = "robospatial-synth-data-v1.tar.gz"
 URL = f"https://github.com/happypeepo/innodata/releases/download/{TAG}/{ASSET}"
-SHA256 = None  # filled in once the release asset is published; until then pass --sha256
+SHA256 = "e98f03998664be082db4d73289f32bd01b9c95f93c700a9a16e1cca86c744fa0"  # `python -m eval.bundle` on the frozen data/
+RESULTS_URL = "https://codeload.github.com/happypeepo/innodata/tar.gz/refs/heads/eval-results"
 
 
 def ready(data: Path) -> bool:
@@ -85,14 +87,37 @@ def fetch(data: Path, url: str = URL, expect_sha: str | None = SHA256, force: bo
     return f"unpacked {len(man['files'])} files ({man['n_tasks']} tasks, {man['n_scenes']} scenes)"
 
 
+def fetch_results(results: Path, url: str = RESULTS_URL) -> int:
+    """Copy results/ (results, meta, .cache) from the eval-results branch over <results>. -> files written.
+    Overwrites same-named files and keeps the rest; the branch is the newer copy (the daily run appends)."""
+    n = 0
+    with tempfile.TemporaryDirectory() as tmp:
+        archive = Path(tmp) / "eval-results.tar.gz"
+        download(url, archive)
+        with tarfile.open(archive, "r:gz") as tar:
+            for m in tar.getmembers():
+                parts = PurePosixPath(m.name).parts  # "<repo>-eval-results/results/<file>"
+                if not (m.isfile() and _safe(m.name) and len(parts) >= 3 and parts[1] == "results"):
+                    continue
+                target = results.joinpath(*parts[2:])
+                target.parent.mkdir(parents=True, exist_ok=True)
+                with tar.extractfile(m) as src, target.open("wb") as dst:
+                    shutil.copyfileobj(src, dst)
+                n += 1
+    return n
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--data", type=Path, default=Path("data"))
     ap.add_argument("--url", default=URL)
     ap.add_argument("--sha256", default=SHA256, help="expected sha256 of the archive")
     ap.add_argument("--force", action="store_true", help="download even if data/ already holds the frozen set")
+    ap.add_argument("--results", action="store_true", help="also pull results/ from the eval-results branch")
     args = ap.parse_args(argv)
     print(f"fetch: {fetch(args.data, args.url, args.sha256, args.force)} -> {args.data}")
+    if args.results:
+        print(f"fetch: {fetch_results(args.data / 'results')} result files from eval-results -> {args.data / 'results'}")
     return 0
 
 
