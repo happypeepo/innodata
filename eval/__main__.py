@@ -36,15 +36,31 @@ from .parse import parse
 CONDITIONS = ("image", "text_only")
 RETRY_CODES = {408, 429, 500, 502, 503, 504}
 MAX_TRIES = 5
+EXIT_QUOTA = 75  # EX_TEMPFAIL: every failure was daily quota; rerun after the reset (00:00 PT)
 
 
 class BudgetExceeded(RuntimeError):
     pass
 
 
+class QuotaExhausted(RuntimeError):
+    """Raised for calls skipped after the provider said the daily quota is gone."""
+
+
+def _code(exc):
+    return getattr(exc, "status_code", None) or getattr(exc, "code", None)
+
+
+def out_of_daily_quota(exc) -> bool:
+    """Free-tier daily cap (Gemini: 429 ...PerDay...). Retrying won't help until the reset."""
+    return isinstance(exc, QuotaExhausted) or (_code(exc) == 429 and "PerDay" in str(exc))
+
+
 def retryable(exc) -> bool:
-    """Rate limits, server errors, timeouts, dropped connections. Auth / bad request / 404 fail at once."""
-    code = getattr(exc, "status_code", None) or getattr(exc, "code", None)
+    """Rate limits, server errors, timeouts, dropped connections. Auth / bad request / 404 / daily quota fail at once."""
+    if out_of_daily_quota(exc):
+        return False
+    code = _code(exc)
     if code in RETRY_CODES:
         return True
     return isinstance(exc, (TimeoutError, ConnectionError)) or any(
@@ -91,15 +107,24 @@ def plan_calls(tasks, data, conditions, runs, cache):
 
 def ask_missing(model, todo, cache, workers, budget_usd=None, sleep=time.sleep):
     """Ask every planned call. -> {key: error} for failed calls (not cached, so retried next run).
-    Once this invocation's spend reaches budget_usd, the remaining calls fail with BudgetExceeded."""
-    spent, lock, warned = [0.0], threading.Lock(), [False]
+    Once this invocation's spend reaches budget_usd, the remaining calls fail with BudgetExceeded.
+    Once any call reports the daily quota gone (every key, for rotating adapters), the rest fail with
+    QuotaExhausted without calling, so an exhausted day ends in seconds instead of retrying for minutes."""
+    spent, lock, warned, quota_gone = [0.0], threading.Lock(), [False], threading.Event()
 
     def call(item):
         t, cond, run, key, system, parts, h = item
         if budget_usd is not None and spent[0] >= budget_usd:
             raise BudgetExceeded(f"spent ${spent[0]:.2f} of ${budget_usd:.2f}")
+        if quota_gone.is_set():
+            raise QuotaExhausted("daily quota exhausted earlier in this run; not asked")
         t0 = time.monotonic()
-        reply = ask_with_retry(model, system, parts, task=t, condition=cond, run=run, sleep=sleep)
+        try:
+            reply = ask_with_retry(model, system, parts, task=t, condition=cond, run=run, sleep=sleep)
+        except Exception as exc:  # noqa: BLE001
+            if out_of_daily_quota(exc):
+                quota_gone.set()
+            raise
         with lock:
             spent[0] += pricing.cost(model.model_id, reply.tokens_in, reply.tokens_out)
             if budget_usd and not warned[0] and spent[0] >= 0.7 * budget_usd:
@@ -115,7 +140,7 @@ def ask_missing(model, todo, cache, workers, budget_usd=None, sleep=time.sleep):
         futures = {pool.submit(call, item): item[3] for item in todo}
         for fut in as_completed(futures):
             if (exc := fut.exception()) is not None:
-                errors[futures[fut]] = f"{type(exc).__name__}: {exc}"[:300]
+                errors[futures[fut]] = exc
     return errors, spent[0]
 
 
@@ -197,8 +222,11 @@ def main(argv=None):
     pricing.cost(name, 0, 0)  # fail before any call if the model has no price
     cache = Cache(out / ".cache" / f"{name}.jsonl")
     todo = [] if args.offline else plan_calls(tasks, args.data, conditions, args.runs, cache)
-    errors, spent = ({}, 0.0) if args.offline else ask_missing(model, todo, cache, args.workers, args.budget_usd)
+    failed, spent = ({}, 0.0) if args.offline else ask_missing(model, todo, cache, args.workers, args.budget_usd)
     asked = len(todo)
+    # Calls lost to the daily quota are pending, not failures: no row (they'd score 0), retried next run.
+    pending = [k for k, e in failed.items() if out_of_daily_quota(e)]
+    errors = {k: f"{type(e).__name__}: {e}"[:300] for k, e in failed.items() if k not in set(pending)}
     rows = build_rows(name, all_tasks, args.data, cache, errors)
 
     out.mkdir(parents=True, exist_ok=True)
@@ -210,7 +238,7 @@ def main(argv=None):
         "data": str(args.data), "git_sha": _git_sha(), "seed": args.seed,
         "updated_utc": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
         "last_invocation": {"conditions": conditions, "runs": args.runs, "tasks": len(tasks),
-                            "asked": asked, "errors": len(errors), "spent_usd": round(spent, 4)},
+                            "asked": asked, "errors": len(errors), "pending_quota": len(pending), "spent_usd": round(spent, 4)},
         "rows": len(rows), "parse_failures": sum(not r["parse_ok"] for r in rows),
         "total_cost_usd": round(sum(r["cost_usd"] for r in rows), 4),
     }
@@ -218,9 +246,9 @@ def main(argv=None):
 
     scored = [r for r in rows if r["error"] is None]
     acc = sum(r["score"] == 1.0 for r in scored) / len(scored) if scored else 0.0
-    print(f"{name}: asked {asked}, {len(errors)} errors, spent ${spent:.2f}; {len(rows)} rows -> "
-          f"{out / (name + '.jsonl')} (accuracy {acc:.1%}, parse failures {meta['parse_failures']})")
-    return 1 if errors else 0
+    print(f"{name}: asked {asked}, {len(errors)} errors, {len(pending)} pending (daily quota), spent ${spent:.2f}; "
+          f"{len(rows)} rows -> {out / (name + '.jsonl')} (accuracy {acc:.1%}, parse failures {meta['parse_failures']})")
+    return 1 if errors else EXIT_QUOTA if pending else 0
 
 
 if __name__ == "__main__":
