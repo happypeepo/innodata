@@ -433,23 +433,33 @@ def crop_projection(proj, x0: int, y0: int, w: int, h: int) -> list[float]:
 
 
 def pixel_box(client: int, body: int, view, proj, pad: int = 2) -> tuple[int, int, int, int]:
-    """Image rectangle (x0, y0, x1, y1), max exclusive, that contains the body's projected AABB."""
+    """Pixel rectangle (x0, y0, x1, y1), max exclusive, that contains the body's projected AABB.
+
+    Not clipped to the image: an object cut off by the frame edge gets a rectangle that runs past it
+    (negative or > WIDTH/HEIGHT), so its off-frame part can be rendered too. Bounded to one frame
+    beyond each edge.
+    """
     lo, hi = p.getAABB(body, physicsClientId=client)
     corners = np.array([[x, y, z, 1.0] for x in (lo[0], hi[0]) for y in (lo[1], hi[1]) for z in (lo[2], hi[2])]).T
     clip = np.array(proj).reshape(4, 4).T @ np.array(view).reshape(4, 4).T @ corners
     xs = (clip[0] / clip[3] + 1) / 2 * WIDTH
     ys = (1 - clip[1] / clip[3]) / 2 * HEIGHT
-    x0 = max(int(np.floor(xs.min())) - pad, 0)
-    y0 = max(int(np.floor(ys.min())) - pad, 0)
-    x1 = min(int(np.ceil(xs.max())) + pad, WIDTH)
-    y1 = min(int(np.ceil(ys.max())) + pad, HEIGHT)
+    x0 = max(int(np.floor(xs.min())) - pad, -WIDTH)
+    y0 = max(int(np.floor(ys.min())) - pad, -HEIGHT)
+    x1 = min(int(np.ceil(xs.max())) + pad, 2 * WIDTH)
+    y1 = min(int(np.ceil(ys.max())) + pad, 2 * HEIGHT)
     return x0, y0, x1, y1
 
 
-def render_alone_masks(client: int, objects: list[SceneObject], view, proj) -> dict[int, np.ndarray]:
-    """Each object's mask with every other object moved out of view (same camera, table stays).
+def render_alone_masks(client: int, objects: list[SceneObject], view,
+                       proj) -> tuple[dict[int, np.ndarray], dict[int, int]]:
+    """Each object rendered with every other object moved out of view (same camera, table stays).
 
-    Only the object's own image rectangle is rendered (render cost scales with pixels); the masks
+    Returns (masks, areas) by body: masks[b] is the in-frame mask (HEIGHT x WIDTH); areas[b] is the
+    object's whole projected pixel count, including any part that falls outside the frame (the
+    denominator of visible_frac and occludes.frac, so a cut-off object is not counted as visible).
+    Only the object's own pixel rectangle is rendered (render cost scales with pixels), through an
+    off-axis projection that extends the image plane past its edges where needed; in-frame pixels
     are bit-identical to full-frame renders. shadow=0 is explicit because once a lit render has
     run, PyBullet's CPU renderer keeps using its slower shadowed path.
     No stepSimulation happens here. Restoring uses saveState/restoreState because feeding a pose back
@@ -458,25 +468,31 @@ def render_alone_masks(client: int, objects: list[SceneObject], view, proj) -> d
     saved = {o.body: p.getBasePositionAndOrientation(o.body, physicsClientId=client) for o in objects}
     parked = {o.body: ([0.0, 0.0, -10.0 - i], [0.0, 0.0, 0.0, 1.0]) for i, o in enumerate(objects)}
     state = p.saveState(physicsClientId=client)
-    masks = {}
+    masks, areas = {}, {}
     try:
         for o in objects:
             p.resetBasePositionAndOrientation(o.body, *parked[o.body], physicsClientId=client)
         for o in objects:
             p.resetBasePositionAndOrientation(o.body, *saved[o.body], physicsClientId=client)
             mask = np.zeros((HEIGHT, WIDTH), dtype=bool)
+            area = 0
             x0, y0, x1, y1 = pixel_box(client, o.body, view, proj)
             if x1 > x0 and y1 > y0:
                 w, h = x1 - x0, y1 - y0
                 seg = p.getCameraImage(w, h, view, crop_projection(proj, x0, y0, w, h),
                                        renderer=p.ER_TINY_RENDERER, shadow=0, physicsClientId=client)[4]
-                mask[y0:y1, x0:x1] = np.reshape(np.asarray(seg), (h, w)) == o.body
+                own = np.reshape(np.asarray(seg), (h, w)) == o.body
+                area = int(own.sum())
+                fx0, fy0, fx1, fy1 = max(x0, 0), max(y0, 0), min(x1, WIDTH), min(y1, HEIGHT)
+                if fx1 > fx0 and fy1 > fy0:
+                    mask[fy0:fy1, fx0:fx1] = own[fy0 - y0:fy1 - y0, fx0 - x0:fx1 - x0]
             masks[o.body] = mask
+            areas[o.body] = area
             p.resetBasePositionAndOrientation(o.body, *parked[o.body], physicsClientId=client)
     finally:
         p.restoreState(stateId=state, physicsClientId=client)
         p.removeState(state, physicsClientId=client)
-    return masks
+    return masks, areas
 
 
 def contact_graph(client: int, table_id: int, objects: list[SceneObject]) -> list[dict]:
@@ -507,13 +523,18 @@ def contact_graph(client: int, table_id: int, objects: list[SceneObject]) -> lis
     return contacts
 
 
-def occlusion_pairs(seg: np.ndarray, objects: list[SceneObject], alone: dict[int, np.ndarray]) -> list[dict]:
-    """Which objects hide part of which, from the full-scene seg under each object's alone-mask."""
+def occlusion_pairs(seg: np.ndarray, objects: list[SceneObject], alone: dict[int, np.ndarray],
+                    areas: dict[int, int]) -> list[dict]:
+    """Which objects hide part of which, from the full-scene seg under each object's alone-mask.
+
+    frac = hidden pixels / the back object's whole projected area (off-frame part included), so
+    visible_frac + its occludes fracs + its off-frame share add up to 1.
+    """
     by_seg = {o.seg_id: o.id for o in objects}
     occludes = []
     for back in objects:
         alone_mask = alone[back.body]
-        alone_px = int(alone_mask.sum())
+        alone_px = areas[back.body]
         if alone_px == 0:
             continue
         values, counts = np.unique(seg[alone_mask], return_counts=True)
@@ -720,7 +741,7 @@ def describe_scene(sim: Sim) -> tuple[dict, tuple]:
     rgb, depth, seg_raw = render_raw(client, view, proj, knobs.lighting)
     seg = remap_seg(seg_raw, table_id, objects)
     contacts = contact_graph(client, table_id, objects)  # before render_alone_masks moves bodies around
-    alone = render_alone_masks(client, objects, view, proj)
+    alone, areas = render_alone_masks(client, objects, view, proj)
     cf = counterfactuals(sim, contacts)  # restores the settled state, so poses below are unchanged
 
     rel = {
@@ -733,7 +754,7 @@ def describe_scene(sim: Sim) -> tuple[dict, tuple]:
     for o in objects:
         xyz, quat = p.getBasePositionAndOrientation(o.body, physicsClientId=client)
         facts = mask_facts(seg == o.seg_id, depth)
-        alone_px = int(alone[o.body].sum())
+        alone_px = areas[o.body]
         visible_frac = round(facts["pixel_area"] / alone_px, 3) if alone_px else 0.0
         scene_objects.append({
             "id": o.id, "seg_id": o.seg_id, "shape": o.shape, "color": o.color, "size_cm": o.size_cm,
@@ -750,7 +771,7 @@ def describe_scene(sim: Sim) -> tuple[dict, tuple]:
                    "elevation_deg": elevation_deg, "azimuth_deg": azimuth_deg},
         "objects": scene_objects,
         "contacts": contacts,
-        "occludes": occlusion_pairs(seg, objects, alone),
+        "occludes": occlusion_pairs(seg, objects, alone, areas),
         "counterfactuals": cf,
         "pair": None,           # set only for F10 before/after scenes
         "difficulty": {
