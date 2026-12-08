@@ -48,3 +48,20 @@ def test_fetch_rejects_frozen_mismatch_and_path_traversal(tmp_path):
     with pytest.raises(SystemExit, match="refusing"):
         fetch.unpack(evil, tmp_path / "d2", expect_prefix=None)
     assert not (tmp_path / "escape.txt").exists()
+
+
+def test_fetch_results_takes_only_the_results_folder(tmp_path):
+    src = tmp_path / "branch.tar.gz"
+    files = {"innodata-eval-results/results/m.jsonl": b"{}\n", "innodata-eval-results/results/.cache/m.jsonl": b"c\n",
+             "innodata-eval-results/README.md": b"x", "innodata-eval-results/results/../../evil": b"x"}
+    with tarfile.open(src, "w:gz") as tar:
+        for name, data in files.items():
+            info = tarfile.TarInfo(name)
+            info.size = len(data)
+            tar.addfile(info, io.BytesIO(data))
+    out = tmp_path / "data" / "results"
+    out.mkdir(parents=True)
+    (out / "local.jsonl").write_text("keep")
+    assert fetch.fetch_results(out, src.as_uri()) == 2
+    assert (out / "m.jsonl").read_bytes() == b"{}\n" and (out / ".cache" / "m.jsonl").is_file()
+    assert (out / "local.jsonl").read_text() == "keep" and not (tmp_path / "evil").exists()
